@@ -130,10 +130,23 @@ $('out').onclick=()=>surface.magnify(surface.zoom/2);
 $('in').onclick=()=>surface.magnify(surface.zoom*2);
 $('tile').onclick=()=>{surface.showGrid=!surface.showGrid;surface.home(surface.showGrid?.5:1);updateMode()};
 let guideBack=null;
+function walkthrough(file=null,camera=false){
+ return busy(file?'Opening your picture…':'Opening Hello World…',()=>Guide.start({
+   project:p,modal,hide,busy,fail,message,loadProject,btn,esc,
+   onExit:fn=>{sheetExit=fn},setBack:fn=>{guideBack=fn}
+ },file,camera))
+}
+for(const id of ['camera','pick'])$(id).onchange=e=>{
+ const f=e.target.files[0];e.target.value='';if(f)walkthrough(f,id==='camera')
+};
+window.addEventListener('loom-image',e=>{
+ const receive=()=>$('busy').hidden?walkthrough(e.detail):setTimeout(receive,150);
+ receive()
+});
 window.loomBack=()=>{if(guideBack)return guideBack();if(!mask.hidden){hide();return true}if(tab!=='Design'){changeTab('Design');return true}flush();return false};
 window.addEventListener('loom-export',e=>{if(e.detail.status==='saved')message('Saved '+e.detail.name);if(e.detail.status==='error')message('Export failed. Try another folder.')});
 function designPanel(){
- return btn('hello','<span><b>Hello World</b> · Weave a baby wrap</span><span aria-hidden="true">→</span>','hello')+kicker(esc(p.product)+' · '+p.width+' × '+p.length+' cm')+
+ return btn('hello','<span><b>Hello World</b> · Photo to woven wrap</span><span aria-hidden="true">→</span>','hello')+kicker(esc(p.product)+' · '+p.width+' × '+p.length+' cm')+
   row('<h1>'+esc(p.name)+'</h1>',btn('details','Details','link'))+
   hint(p.art.palette.length+' regions · '+p.mmW+' × '+p.mmH+' mm repeat · '+fmt(p.nx*p.ny)+' crossings')+
   spread(btn('open',icon('open')+' Open image','primary'),btn('layout',icon('tile')+' Layout'))+
@@ -194,7 +207,7 @@ function inspectPanel(){
 function exportPanel(){
  const rows=[...(AdaCad.supported(plan)?[['ada','AdaCAD project','Edit the full Jacquard lift plan in AdaCAD']]:[]),['optimal','Optimal project','Reopen all regions, weaves and manual edits'],['tif','Indexed TIFF','Full artwork with one index per region'],['zones','Thread TIFF','One region per thread crossing'],['bmp','Weave BMP','1 bit per crossing, black lifts warp'],['svg','SVG outlines','Vector regions for design editing'],['png','Artwork PNG','Flat repeat for approval'],['cloth','Cloth PNG','Front simulation at the target aspect ratio'],['yard','WOVNS Morris PNG','1 yard · artwork proof only, uploaded colors remap']];
  return row(title('Mill package'),btn('details','Edit brief','link'))+
- btn('hello','Hello World · Request a sample of Ice Plum →','hello')+
+ btn('hello','Hello World · Prepare a mill email →','hello')+
  hint('Single-layer Jacquard · '+esc(p.product)+' · '+p.width+' × '+p.length+' cm. Includes an English / 中文 sample brief, weave files and previews.')+
  quality()+spread(btn('download:zip','Save ZIP','primary'),btn('share:zip',icon('share')+' Share ZIP','deep'))+
  hint('For quotation and sample review. The mill must confirm yarns, harness, selvedges and controller format. No infant use until the finished product has been evaluated and tested.')+
@@ -443,7 +456,7 @@ function goToThread(){
  },'Go')
 }
 function menu(){
- modal('Optimal',kicker('Local studio · v1.1')+btn('hello','Hello World · Weave a baby wrap →','hello')+
+ modal('Optimal',kicker('Local studio · v1.2')+btn('hello','Hello World · Photo to woven wrap →','hello')+
   line('Open file','Artwork, weave or saved project',btn('open','Browse'))+
   line('Save editable copy','Keep pattern, setup and manual changes',btn('download:optimal','Save'))+
   line('Start fresh','Create an empty design',btn('new','New'))+
@@ -460,7 +473,7 @@ function help(){
  ['4   Specify the fabric','Under Design, set Details. Under Weave, enter the repeat dimensions and usable ends and picks from your mill. Assign one binding per region. Match bindings uses five-end structures for the two yarns. Changing binding assignments retains pinned lifts until cleared.'],
  ['5   Inspect','Cloth illustrates the two yarns. Back mirrors the fabric and swaps the visible yarn. Inspect shows the front coordinates. Check floats on both sides and at joins. An unbound thread needs correction. Use Flip lifts at high zoom for individual exceptions.'],
  ['6   Request a woven sample','Save a project to continue later. Share the mill ZIP for quotation. Its English and Chinese brief includes a front simulation, indexed design, region map and binding files, plus the final 1-bit draft. A printer can use the repeat artwork separately. Ask a weaving technician to confirm yarns, shrinkage, density, selvedges, loom layout and machine format.'],
- ['About this draft','Single-layer, one warp and one weft color. Artwork colors label weave regions. The simulation does not predict drape, strength, shrinkage or finished color. This draft has no production controls. Do not use a prototype for carrying a child.']
+ ['About this draft','Single-layer, one warp and one weft color. Artwork colors label weave regions. The simulation does not predict drape, strength, shrinkage or finished color. This draft has no production controls. Check the finished wrap for safety before carrying a baby.']
  ].map(([a,b])=>block('<h3>'+a+'</h3>'+hint(b))).join(''))
 }
 function act(key){
@@ -473,8 +486,7 @@ function act(key){
   case 'ice':hide();busy('Restoring Ice Plum…',async()=>loadProject(await IO.ice()));break;
   case 'new':startBlank();break;
   case 'help':help();break;
-  case 'hello':busy('Preparing the Ice Plum example…',()=>Guide.start({modal,hide,busy,fail,message,loadProject,btn,esc,
-    onExit:fn=>{sheetExit=fn},setBack:fn=>{guideBack=fn}}));break;
+  case 'hello':walkthrough();break;
   case 'spec':spec();break;
   case 'yarn':yarn();break;
   case 'details':details();break;
@@ -526,5 +538,6 @@ $('more').onclick=$('brand').onclick=menu;$('save').onclick=()=>download('optima
  }catch(e){
   fail(e);loadProject(Project.newProject({w:600,h:600,a:new Uint8Array(360000).fill(1),palette:Engine.palette},'Untitled'),false);
  }
+ window.Native?.imagesReady?.();
 })();
 })();

@@ -56,8 +56,8 @@
         notes: 'Front face, ' + p.mmW + ' × ' + p.mmH + ' mm. End 1 left, pick 1 bottom. Black means warp up. Review with a mill before weaving.',
         loom: null, loom_settings: {...settings, frames: 8, treadles: 10},
         render_colors: true, scale: 1, compressed_draft: draft}],
-      materials: [material(0, pocket ? 'Odd ends and picks · Navy' : 'Warp · ' + (p.warpSpec || p.warp), p.warp),
-        material(1, pocket ? 'Even ends and picks · Pale gold' : 'Weft · ' + (p.weftSpec || p.weft), p.weft)],
+      materials: [material(0, (pocket ? 'Odd ends and picks · ' : 'Warp · ') + (p.warpSpec || p.warp), p.warp),
+        material(1, (pocket ? 'Even ends and picks · ' : 'Weft · ') + (p.weftSpec || p.weft), p.weft)],
       ops: [], notes: [], indexed_image_data: []
     };
     // Stream typed-array chunks into the only empty drawdown field instead of

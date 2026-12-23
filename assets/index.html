@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-<title>Optimal</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="guide.css">
+<title>Optimal</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="guide.css"><link rel="stylesheet" href="photo.css"><link rel="stylesheet" href="assist.css">
 </head>
 <body>
 <header><button id="brand" aria-label="Open projects and help"><img src="optimal.webp" alt=""><span>Optimal<small id="doc">Opening Ice Plum…</small></span></button><button class="icon" id="undo" title="Undo"></button><button class="icon" id="redo" title="Redo"></button><button id="save" class="icon" title="Save project"></button><button class="icon" id="more" title="Project menu"></button></header>
@@ -18,9 +18,11 @@
 </main>
 <nav></nav>
 <input type="file" hidden id="file">
+<input type="file" hidden id="pick" accept="image/*,.optimal,.tif,.tiff,.bmp,.svg">
+<input type="file" hidden id="camera" accept="image/*" capture="environment">
 <div id="mask" hidden><article><div class="row" id="sheethead"><h2 id="sheettitle"></h2><button class="icon" id="x" title="Close"></button></div><div id="body"></div><div id="actions"></div></article></div>
 <div id="toast" hidden role="status"></div><div id="busy" hidden><strong></strong></div>
 <script src="engine.js"></script><script src="trace.js"></script><script src="project.js"></script>
 <script src="adacad.js"></script><script src="pack.js"></script><script src="surface.js"></script><script src="io.js"></script><script src="sample.js"></script><script src="yard.js"></script><script src="ee.js"></script>
-<script src="guide.js"></script><script src="app.js"></script>
+<script src="letter.js"></script><script src="photo.js"></script><script src="assist.js"></script><script src="guide.js"></script><script src="app.js"></script>
 </body></html>

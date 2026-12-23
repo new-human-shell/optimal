@@ -8,10 +8,12 @@ import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.MediaStore;
 import android.util.AtomicFile;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.webkit.JavascriptInterface;
+import android.webkit.MimeTypeMap;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
@@ -26,6 +28,7 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.OutputStreamWriter;
 import java.nio.charset.StandardCharsets;
@@ -35,13 +38,24 @@ import java.util.Locale;
 public final class MainActivity extends Activity {
     private static final int OPEN_FILE = 10;
     private static final int SAVE_FILE = 11;
+    private static final int CAMERA = 12;
+    private static final int MAX_IMAGE = 64 * 1024 * 1024;
+    private static final int CAMERA_GRANTS = Intent.FLAG_GRANT_READ_URI_PERMISSION
+            | Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
     private static final int CREAM = 0xfff7f3e8;
     private WebView web;
+    private ChatAssistant assistant;
     private Bridge bridge;
     private ValueCallback<Uri[]> fileCallback;
     private boolean allowMultiple;
     private ExportBuffer.Item pendingSave;
     private volatile boolean exporting;
+    private LocalAssets local;
+    private File capture;
+    private File pendingImage;
+    private String pendingMime;
+    private boolean imagesReady;
+    private int incomingSerial;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override protected void onCreate(Bundle state) {
@@ -61,6 +75,10 @@ public final class MainActivity extends Activity {
         }
 
         restorePendingSave(state);
+        if (state != null && ExportBuffer.validId(state.getString("cameraId"))) {
+            capture = new File(CaptureProvider.directory(this), state.getString("cameraId"));
+        }
+        new ExportBuffer(CaptureProvider.directory(this)).purgeExpired();
         bridge = new Bridge();
         web = new WebView(this);
         web.setBackgroundColor(CREAM);
@@ -72,7 +90,8 @@ public final class MainActivity extends Activity {
         settings.setBlockNetworkLoads(true);
         settings.setGeolocationEnabled(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        web.setWebViewClient(new LocalAssets(getAssets()));
+        local = new LocalAssets(getAssets());
+        web.setWebViewClient(local);
         web.setWebChromeClient(new WebChromeClient() {
             @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback,
                                                        FileChooserParams params) {
@@ -80,6 +99,8 @@ public final class MainActivity extends Activity {
             }
         });
         web.addJavascriptInterface(bridge, "Native");
+        assistant = new ChatAssistant(this, web);
+        web.addJavascriptInterface(assistant, "Plan");
         root.addView(web, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
         if (Build.VERSION.SDK_INT >= 33) {
@@ -87,6 +108,112 @@ public final class MainActivity extends Activity {
                     OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::handleBack);
         }
         web.loadUrl(LocalAssets.HOME);
+        if (state == null) receive(getIntent());
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        receive(intent);
+    }
+
+    // Shared images become File objects for the same preview used by the
+    // editor. Never navigate to a sender URI or auto-apply a shared design.
+    private void receive(Intent intent) {
+        if (intent == null || !Intent.ACTION_SEND.equals(intent.getAction())
+                || (intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
+                || intent.getType() == null || !intent.getType().startsWith("image/")) return;
+        try {
+            Uri shared = intent.getParcelableExtra(Intent.EXTRA_STREAM);
+            if (shared == null && intent.getClipData() != null && intent.getClipData().getItemCount() > 0)
+                shared = intent.getClipData().getItemAt(0).getUri();
+            if (!externalDocument(shared)) {
+                notifyUser("Choose a picture in Photos or Files.");
+                return;
+            }
+            final Uri source = shared;
+            final int ticket = ++incomingSerial;
+            new Thread(() -> copyImage(source, intent.getType(), ticket), "Optimal-image").start();
+        } catch (RuntimeException badShare) {
+            notifyUser("Choose a picture in Photos or Files.");
+        }
+    }
+
+    // Android may understand phone camera formats the WebView cannot decode.
+    private static boolean nativePhoto(String mime) {
+        return mime != null && mime.matches("image/(heic|heif|heic-sequence|heif-sequence|avif|x-adobe-dng)");
+    }
+
+    private File convertPhoneImage(File source) throws IOException {
+        android.graphics.Bitmap image = android.graphics.ImageDecoder.decodeBitmap(
+                android.graphics.ImageDecoder.createSource(source), (decoder, info, src) -> {
+                    int width=info.getSize().getWidth(), height=info.getSize().getHeight();
+                    double ratio=Math.min(1.0,2400.0/Math.max(width,height));
+                    decoder.setTargetSize(Math.max(1,(int)(width*ratio)), Math.max(1,(int)(height*ratio)));
+                    decoder.setAllocator(android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE);
+                });
+        File target = null;
+        try {
+            target=CaptureProvider.create(this);
+            try (OutputStream stream=new FileOutputStream(target)) {
+                if (!image.compress(android.graphics.Bitmap.CompressFormat.PNG,100,stream)) throw new IOException();
+            }
+            source.delete();
+            return target;
+        } catch(IOException | RuntimeException e) {
+            if(target!=null)target.delete();
+            throw e;
+        } finally { image.recycle(); }
+    }
+
+    private void copyImage(Uri source, String fallback, int ticket) {
+        File temp = null;
+        try {
+            String type = getContentResolver().getType(source);
+            if (type == null || !type.startsWith("image/")) type = fallback;
+            final String mime = nativePhoto(type) ? "image/png" : ExportBuffer.cleanMime(type);
+            temp = CaptureProvider.create(this);
+            try (InputStream in = getContentResolver().openInputStream(source);
+                 OutputStream out = new FileOutputStream(temp)) {
+                if (in == null) throw new IOException();
+                byte[] block = new byte[64 * 1024];
+                int count = 0;
+                for (int n; (n = in.read(block)) != -1;) {
+                    count += n;
+                    if (count > MAX_IMAGE) throw new IOException();
+                    out.write(block, 0, n);
+                }
+                if (count == 0) throw new IOException();
+            }
+            if(nativePhoto(type))temp=convertPhoneImage(temp);
+            final File file = temp;
+            runOnUiThread(() -> {
+                if (ticket != incomingSerial || isDestroyed() || isFinishing()) file.delete();
+                else queueImage(file, mime);
+            });
+        } catch (IOException | RuntimeException failed) {
+            if (temp != null) temp.delete();
+            notifyUser("Could not open the shared picture. Try a local image under 64 MB.");
+        }
+    }
+
+    private void queueImage(File file, String mime) {
+        if (pendingImage != null) pendingImage.delete();
+        pendingImage = file;
+        pendingMime = mime;
+        deliverImage();
+    }
+
+    private void deliverImage() {
+        if (!imagesReady || pendingImage == null || isDestroyed() || isFinishing()) return;
+        String path = local.offer(pendingImage);
+        pendingImage = null;
+        String extension = MimeTypeMap.getSingleton().getExtensionFromMimeType(pendingMime);
+        String name = extension == null ? "Shared design" : "Shared design." + extension;
+        web.evaluateJavascript("fetch(" + JSONObject.quote(path) + ").then(r=>{"
+                + "if(!r.ok)throw Error();return r.blob()}).then(b=>{"
+                + "let f=new File([b]," + JSONObject.quote(name) + ",{type:" + JSONObject.quote(pendingMime)
+                + "});window.dispatchEvent(new CustomEvent('loom-image',{detail:f}))"
+                + "}).catch(()=>Native.toast('Could not open photo. Choose it from Files.'))", null);
     }
 
     @Override public void onBackPressed() { handleBack(); }
@@ -99,7 +226,7 @@ public final class MainActivity extends Activity {
     }
 
     private boolean pickFile(ValueCallback<Uri[]> callback, WebChromeClient.FileChooserParams params) {
-        if (fileCallback != null) {
+        if (fileCallback != null || capture != null) {
             callback.onReceiveValue(null);
             return true;
         }
@@ -113,6 +240,21 @@ public final class MainActivity extends Activity {
         }
         allowMultiple = params.getMode() == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE;
         fileCallback = callback;
+        if (params.isCaptureEnabled() && type.startsWith("image/")) {
+            try {
+                capture = CaptureProvider.create(this);
+                Uri output = CaptureProvider.uriFor(capture);
+                Intent camera = new Intent(MediaStore.ACTION_IMAGE_CAPTURE)
+                        .putExtra(MediaStore.EXTRA_OUTPUT, output).addFlags(CAMERA_GRANTS);
+                camera.setClipData(ClipData.newRawUri(CaptureProvider.NAME, output));
+                startActivityForResult(camera, CAMERA);
+                return true;
+            } catch (IOException | RuntimeException unavailable) {
+                if (capture != null) capture.delete();
+                capture = null;
+                notifyUser("The camera is unavailable. Choose a picture instead.");
+            }
+        }
         Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                 .setType(type).putExtra(Intent.EXTRA_ALLOW_MULTIPLE, allowMultiple)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
@@ -128,13 +270,29 @@ public final class MainActivity extends Activity {
 
     private static boolean externalDocument(Uri uri) {
         return uri != null && "content".equals(uri.getScheme()) && uri.getAuthority() != null
-                && !ExportProvider.AUTHORITY.equals(uri.getAuthority());
+                && !ExportProvider.AUTHORITY.equals(uri.getHost())
+                && !CaptureProvider.AUTHORITY.equals(uri.getHost());
     }
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
         Uri uri = result == RESULT_OK && data != null ? data.getData() : null;
-        if (request == OPEN_FILE && fileCallback != null) {
+        if (request == CAMERA && capture != null) {
+            File shot = capture;
+            capture = null;
+            Uri output = CaptureProvider.uriFor(shot);
+            revokeUriPermission(output, CAMERA_GRANTS);
+            ValueCallback<Uri[]> callback = fileCallback;
+            fileCallback = null;
+            if (result == RESULT_OK && shot.length() > 0 && shot.length() <= MAX_IMAGE) {
+                if (callback != null) callback.onReceiveValue(new Uri[]{output});
+                else queueImage(shot, "image/jpeg"); // Activity restored while the camera was open.
+            } else {
+                shot.delete();
+                if (callback != null) callback.onReceiveValue(null);
+                if (result == RESULT_OK) notifyUser("No usable picture. Choose a photo under 64 MB.");
+            }
+        } else if (request == OPEN_FILE && fileCallback != null) {
             ValueCallback<Uri[]> callback = fileCallback;
             fileCallback = null;
             ArrayList<Uri> files = new ArrayList<>();
@@ -144,6 +302,18 @@ public final class MainActivity extends Activity {
                 for (int i = 0; i < clip.getItemCount() && (allowMultiple || files.isEmpty()); i++) {
                     Uri chosen = clip.getItemAt(i).getUri();
                     if (externalDocument(chosen) && !files.contains(chosen)) files.add(chosen);
+                }
+            }
+            if(files.size()==1) {
+                Uri picked=files.get(0);
+                String mime=null;
+                try { mime=getContentResolver().getType(picked); } catch(RuntimeException ignored) {}
+                if(nativePhoto(mime)) {
+                    callback.onReceiveValue(null);
+                    final String type=mime;
+                    final int ticket=++incomingSerial;
+                    new Thread(() -> copyImage(picked,type,ticket),"Optimal-photo").start();
+                    return;
                 }
             }
             callback.onReceiveValue(files.isEmpty() ? null : files.toArray(new Uri[0]));
@@ -172,6 +342,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
+        if (capture != null) state.putString("cameraId", capture.getName());
         if (pendingSave != null) {
             state.putString("saveId", pendingSave.file.getName());
             state.putString("saveName", pendingSave.name);
@@ -197,7 +368,7 @@ public final class MainActivity extends Activity {
                         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                 if (message != null) {
                     if (!address.isEmpty()) send.putExtra(Intent.EXTRA_EMAIL, new String[]{address});
-                    send.putExtra(Intent.EXTRA_SUBJECT, subject);
+                    if (!subject.isEmpty()) send.putExtra(Intent.EXTRA_SUBJECT, subject);
                     send.putExtra(Intent.EXTRA_TEXT, message);
                 }
                 send.setClipData(ClipData.newRawUri(item.name, uri));
@@ -243,8 +414,11 @@ public final class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        if (pendingImage != null) pendingImage.delete();
         if (fileCallback != null) fileCallback.onReceiveValue(null);
         web.removeJavascriptInterface("Native");
+        web.removeJavascriptInterface("Plan");
+        assistant.close();
         if (web.getParent() instanceof ViewGroup) ((ViewGroup) web.getParent()).removeView(web);
         web.destroy();
         bridge.cancel();
@@ -269,8 +443,20 @@ public final class MainActivity extends Activity {
             return finishExport("", "", null);
         }
 
+        @JavascriptInterface public void imagesReady() {
+            runOnUiThread(() -> {
+                imagesReady = true;
+                deliverImage();
+            });
+        }
+
+        @JavascriptInterface public synchronized boolean finishAssist(String prompt) {
+            if (prompt == null || prompt.isEmpty() || prompt.length() > 6000) return false;
+            return finishExport("", "", prompt);
+        }
+
         // Explicit user gesture opens a chooser. Only that app can request
-        // the file. There is no mail transport or network permission here.
+        // the file. No mail is sent by Optimal.
         @JavascriptInterface public synchronized boolean finishQuote(String address, String subject, String message) {
             if (address == null || subject == null || message == null
                     || address.length() > 254 || subject.length() > 256 || message.length() > 6000

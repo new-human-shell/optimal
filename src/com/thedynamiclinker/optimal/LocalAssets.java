@@ -9,6 +9,8 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
 import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.HashMap;
@@ -21,6 +23,34 @@ final class LocalAssets extends WebViewClient {
     static final String HOME = "https://" + HOST + "/index.html";
 
     private final AssetManager assets;
+    private File incoming;
+
+    // One use only. Never expose local paths, provider URIs, or an arbitrary
+    // file reader to the WebView. Only the bridge can issue the random ticket.
+    synchronized String offer(File image) {
+        if (incoming != null) incoming.delete();
+        incoming = image;
+        return "incoming/" + image.getName();
+    }
+
+    private synchronized WebResourceResponse takeImage(String name) {
+        if (incoming == null || !name.equals("incoming/" + incoming.getName())) return missing();
+        File image = incoming;
+        incoming = null;
+        try {
+            Map<String, String> headers = new HashMap<>();
+            headers.put("Cache-Control", "no-store");
+            headers.put("Content-Security-Policy", "default-src 'none'; sandbox");
+            headers.put("X-Content-Type-Options", "nosniff");
+            return new WebResourceResponse("application/octet-stream", null, 200, "OK",
+                    headers, new FileInputStream(image));
+        } catch (IOException e) {
+            return missing();
+        } finally {
+            // Android keeps the open file descriptor valid after unlink.
+            image.delete();
+        }
+    }
 
     LocalAssets(AssetManager assets) {
         this.assets = assets;
@@ -43,6 +73,7 @@ final class LocalAssets extends WebViewClient {
                 || (request.isForMainFrame() && !isHome(url))) return missing();
 
         String name = path.substring(1);
+        if (name.startsWith("incoming/")) return takeImage(name);
         try {
             InputStream data = assets.open(name, AssetManager.ACCESS_STREAMING);
             String type = mime(name);

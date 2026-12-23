@@ -24,7 +24,7 @@ jobs:
         run: |
           set -eu
           for file in assets/*.js; do node --check "$file"; done
-          for test in engine trace project pack adacad yard ee sample; do node "tests/$test.cjs"; done
+          for test in engine trace project pack adacad yard ee sample photo letter; do node "tests/$test.cjs"; done
           bash tests/export-buffer.sh
       - name: Compile APK and check alignment
         run: |
@@ -39,6 +39,7 @@ jobs:
           set -eu
           npm install --prefix "$RUNNER_TEMP/test" --ignore-scripts --no-audit --no-fund playwright-core@1.55.0
           export NODE_PATH="$RUNNER_TEMP/test/node_modules" CHROME_PATH="$(which google-chrome)"
+          node tests/assist.cjs
           node tests/ui.cjs
       - uses: actions/upload-artifact@v4
         if: always()
@@ -84,7 +85,9 @@ jobs:
           profile: pixel_6
           target: default
           disable-animations: true
-          script: bash optimal/tests/device.sh optimal/build/optimal.apk
+          script: |
+            bash optimal/tests/plan.sh
+            bash optimal/tests/device.sh optimal/build/optimal.apk
 
 
       - uses: actions/upload-artifact@v4

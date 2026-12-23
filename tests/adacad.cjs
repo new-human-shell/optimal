@@ -36,7 +36,7 @@ function check(p, m, expected) {
   assert.equal(d.wefts, m.ny);
   assert.deepEqual(file.materials.map(m => m.color), [p.warp, p.weft]);
   if (p.pocket) assert.deepEqual(file.materials.map(m => m.name),
-    ['Odd ends and picks · Navy', 'Even ends and picks · Pale gold']);
+    ['Odd ends and picks · '+(p.warpSpec||p.warp), 'Even ends and picks · '+(p.weftSpec||p.weft)]);
   assert.deepEqual(d.colShuttleMapping, Array.from({length: m.nx}, (_, x) => p.pocket ? x % 2 : 0));
   assert.deepEqual(d.rowShuttleMapping, Array.from({length: m.ny}, (_, y) => p.pocket ? 1 - y % 2 : 1));
   assert.deepEqual(d.colSystemMapping, d.colShuttleMapping);
@@ -62,3 +62,6 @@ assert.throws(() => AdaCad.make(small, edited), /binary/);
 assert.ok(AdaCad.supported({nx: 2500, ny: 2500}));
 assert.ok(!AdaCad.supported({nx: 2500, ny: 2501}));
 assert.throws(() => AdaCad.make(ice, {nx: 2500, ny: 2501}), /6,250,000/);
+const custom={...ice,name:'Peach blossoms',nx:17,ny:29,warp:'#ffaa22',weft:'#551144',warpSpec:'Apricot',weftSpec:'Plum'};
+const double=require('../assets/sample.js').from(custom,true,[2]);
+check(double.p,double.m,E.readBmp(double.m.bytes).up);

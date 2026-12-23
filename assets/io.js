@@ -10,7 +10,7 @@ const IO=(()=>{
        const n=96*1024;
        for(let i=0;i<bytes.length;i+=n)
          if(!Native.append(Project.to64(bytes.subarray(i,i+n))))throw Error('Could not write this file. Check storage space or try a smaller repeat.');
-       if(!(quote ? Native.finishQuote(quote.to,quote.subject,quote.message) : Native.finish()))throw Error('Could not complete the file.');
+       if(!(quote?.assist ? Native.finishAssist(quote.assist) : quote ? Native.finishQuote(quote.to,quote.subject,quote.message) : Native.finish()))throw Error('Could not complete the file.');
      }catch(e){Native.cancel();throw e}
    }else{
      let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([bytes],{type:mime}));

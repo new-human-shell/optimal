@@ -1,0 +1,116 @@
+// No real sign-in, API call, photo or network needed.
+'use strict';
+const assert=require('node:assert/strict');
+const path=require('node:path');
+const {parse}=require('../assets/assist.js');
+const good={name:'梅花',note:'Check the lower petals.',crop:[0,.1,1,.9],mode:'ink',
+  colors:4,faint:20,solid:122,layout:'motif',warp:'#0B182A',weft:'#FAD879'};
+const reply=JSON.stringify(good);
+const read=change=>parse(JSON.stringify({...good,...change}));
+assert.deepEqual(parse(reply),good);
+assert.deepEqual(parse('`'+'``json\n'+reply+'\n```'),good);
+for(const mode of ['ink','tone','color'])for(const layout of ['motif','mirror','tile','stagger'])
+  assert.deepEqual(read({mode,layout}),{...good,mode,layout});
+assert.deepEqual(read({warp:good.weft.toLowerCase(),weft:good.warp,extra:'ignored'}),good);
+assert.equal(read({name:'  a\n \u202eb <i>  '}).name,'a b i');
+assert.equal(read({note:'花'.repeat(400)}).note.length,220);
+for(const invalid of [null,42,reply+' code',' '.repeat(16001),'{}','null','{"__proto__":{}}','false'])
+  assert.throws(()=>parse(invalid),/invalid/);
+for(const patch of [
+  {name:{}},{note:''},{note:undefined},{warp:'black'},{warp:good.weft},{weft:'#888'},
+  {crop:[0,-1,1,1]},{crop:[1,0,0,1]},{crop:[0,0,.001,.7]},{crop:[0,0,1,2]},{crop:[0,0,1]},
+  {mode:'constructor'},{layout:'__proto__'},{layout:'diagonal'},{colors:'4'},{colors:9},
+  {colors:1},{faint:0},{solid:221},{solid:40,faint:50},{faint:100},{solid:'42'}
+])assert.throws(()=>read(patch),/invalid/);
+console.log('AI setting validation passed.');
+
+async function browserTest(){
+  const {chromium}=require('playwright-core');
+  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH,headless:true});
+  try{
+    const page=await browser.newPage({viewport:{width:320,height:740},isMobile:true,hasTouch:true});
+    page.setDefaultTimeout(3000);
+    const errors=[];
+    page.on('pageerror',e=>errors.push(e.message));
+    await page.route('**/*',route=>{errors.push('Unexpected network request');return route.abort()});
+    await page.setContent('<meta name="viewport" content="width=device-width, initial-scale=1"><article class="guide"><div id="body"></div></article>');
+    for(const file of ['style.css','guide.css','assist.css'])
+      await page.addStyleTag({path:path.join(__dirname,'../assets',file)});
+    await page.addScriptTag({path:path.join(__dirname,'../assets/assist.js')});
+    await page.evaluate(()=>{
+      const src=document.createElement('canvas');src.width=1800;src.height=1000;
+      window.calls=[];window.applied=[];window.outputs=[];
+      window.Native={};
+      window.IO={png:async c=>[c.width,c.height],output(...args){outputs.push(args)}};
+      window.Plan={command(op,payload){calls.push([op,JSON.parse(payload)])}};
+      window.respond=(type,opts)=>window.dispatchEvent(new CustomEvent('plan-result',{detail:{
+        type,accounts:[{email:'test@example.invalid',connected:true},{email:'other@example.invalid',connected:false}],
+        selected:0,models:[{slug:'xyz',display:'One'},{slug:'abc',display:'Two'}],...opts
+      }}));
+      window.edit=()=>src.getContext('2d').fillRect(0,0,500,500);
+      window.start=()=>{window.destroy=Assist.mount(document.querySelector('#body'),{read:()=>src,apply:x=>applied.push(x)})};
+      start();
+    });
+    const send=(op,opts={})=>page.evaluate(([op,opts])=>respond(op,opts),[op,opts]);
+    const last=()=>page.evaluate(()=>calls.at(-1));
+    const el=k=>page.locator('[data-ai="'+k+'"]');
+    const click=k=>el(k).click();
+    const open=()=>page.locator('.aiPane > summary').click();
+    const fits=async()=>assert.ok(await page.evaluate(()=>document.querySelector('#body').scrollWidth<=320));
+    assert.deepEqual(await last(),['status',{}]);
+    await send('status',{accounts:[],selected:-1,models:[]});await open();
+    assert.equal(await el('login').innerText(),'Continue with ChatGPT');
+    assert.equal(await page.evaluate(()=>calls.length),1);
+    await click('login');assert.deepEqual(await last(),['login',{index:-1}]);
+    await send('login',{models:[]});assert.deepEqual(await last(),['models',{}]);
+    await send('models');
+    assert.deepEqual(await el('model').locator('option').allTextContents(),['One','Two']);
+    assert.ok(await el('intro').isVisible());await click('dismiss');await fits();
+    await click('usage');assert.deepEqual(await last(),['usage',{}]);await send('usage');
+    await el('model').selectOption('abc');
+    assert.equal(await page.evaluate(()=>calls.some(x=>x[0]==='analyze')),false);
+    await click('analyze');
+    const [op,body]=await last();assert.equal(op,'analyze');assert.equal(body.model,'abc');
+    assert.match(body.jpeg,/^\/9j\//);
+    assert.deepEqual(await page.evaluate(async jpeg=>{
+      const img=new Image();img.src='data:image/jpeg;base64,'+jpeg;await img.decode();
+      return [img.width,img.height];
+    },body.jpeg),[900,500]);
+    await send('analyze',{result:reply});
+    assert.ok(await el('preview').isVisible());await fits();
+    assert.equal(await el('name').innerText(),good.name);
+    assert.equal(await el('crop').evaluate(c=>c.height),400);
+    assert.deepEqual(await page.evaluate(()=>applied),[]);
+    await click('apply');assert.deepEqual(await page.evaluate(()=>applied),[good]);
+    await click('analyze');await send('analyze',{result:'<img src=x>'});
+    assert.ok(await el('preview').isHidden());assert.match(await el('status').innerText(),/invalid/);
+    await click('analyze');await click('cancel');assert.deepEqual(await last(),['cancel',{}]);
+    await send('analyze',{result:reply});assert.ok(await el('preview').isHidden());
+    await click('analyze');await send('analyze',{result:reply});await page.evaluate(()=>edit());await click('apply');
+    assert.deepEqual(await page.evaluate(()=>applied),[good]);assert.match(await el('status').innerText(),/changed/);
+    await click('share');
+    const out=await page.evaluate(()=>outputs[0]);
+    assert.deepEqual(out.slice(0,4),['Photo.png','image/png',[1800,1000],true]);
+    assert.match(out[4].assist,/seamless repeat/);
+    await click('copy');assert.equal(await el('prompt').inputValue(),out[4].assist);
+    await el('account').selectOption('1');assert.deepEqual(await last(),['select',{index:1}]);
+    await send('select',{selected:1,models:[]});
+    await click('login');assert.deepEqual(await last(),['login',{index:1}]);
+    await send('login',{selected:1,message:'Unavailable'});assert.match(await el('status').innerText(),/Unavailable/);
+    await click('add');assert.deepEqual(await last(),['login',{index:-1}]);
+    await send('login');await send('models');
+    assert.ok(await el('intro').isHidden());
+    await click('signOut');assert.deepEqual(await last(),['signOut',{}]);
+    await send('signOut',{selected:1,models:[]});assert.ok(await el('login').isVisible());
+    await page.evaluate(()=>{destroy();start()});await send('status');
+    assert.deepEqual(await last(),['status',{}]);
+    await open();await page.waitForFunction(()=>calls.at(-1)[0]==='models');await send('models');
+    await click('analyze');await page.evaluate(()=>destroy());assert.deepEqual(await last(),['cancel',{}]);
+    await send('analyze',{result:reply});assert.deepEqual(await page.evaluate(()=>applied),[good]);
+    await page.evaluate(()=>{delete window.Plan;start()});await open();
+    assert.ok(await el('direct').isHidden());assert.ok(await el('share').isVisible());
+    assert.deepEqual(errors,[]);
+    console.log('AI panel passed at 320px with local bridge doubles.');
+  }finally{await browser.close()}
+}
+if(process.env.CHROME_PATH)browserTest().catch(e=>{console.error(e);process.exitCode=1});

@@ -1,0 +1,16 @@
+.aiPane {overflow-wrap:anywhere}
+.aiPane summary {color:var(--green);line-height:1.5}
+.aiPane summary small {margin-left:6px;font-size:12px}
+.aiPane .aiRow,.aiPane .aiIntro {display:flex;align-items:center;justify-content:space-between;gap:6px}
+.aiPane .aiIntro {padding:4px 8px 4px 12px;background:var(--mint);border-radius:10px;color:var(--green)}
+.aiPane .aiIntro .link {flex:none}
+.aiPane .aiRow button,.aiPane button.link {padding:6px 4px;font-size:14px}
+.aiPane .aiOther {margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+.aiPane [data-ai="direct"][hidden]+.aiOther {border:0;padding-top:0}
+.aiPane [role="status"]:empty {display:none}
+.aiPane [role="status"] {font-weight:600;color:var(--green)}
+.aiPane select {text-overflow:ellipsis}
+.aiPane .aiPreview {background:var(--cream);padding:12px;border-radius:12px}
+.aiPane .aiPreview canvas {width:100%;height:auto;max-height:28vh;object-fit:contain}
+.aiPane .aiYarns {display:grid;align-items:center;grid-template-columns:auto 1fr auto 1fr;gap:6px;font:12px/1.45 var(--mono);margin:10px 0}
+.aiPane .aiPreview .full,.aiPane .aiOther .full {margin-top:0}

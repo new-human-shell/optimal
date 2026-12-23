@@ -1,42 +1,51 @@
-.hello{width:100%;border:0;justify-content:space-between;min-height:42px;padding:10px 13px;
-  margin:0 0 12px;color:#fff7e5;background:var(--ink);text-align:left;font-size:13px;letter-spacing:.1px}
-.hello span:first-child{font-weight:450}
-.hello b{font-weight:720;color:#f8da8b}
+.hello{width:100%;border:0;justify-content:space-between;min-height:44px;padding:10px 13px;
+margin:0 0 12px;color:#fff7e5;background:var(--ink);text-align:left;font-size:14px;letter-spacing:.1px}
+.hello span:first-child{font-weight:450}.hello b{font-weight:720;color:#f8da8b}
 .hello span:last-child{font-size:18px;line-height:1}
-.guide{height:min(94%,860px);overflow:hidden}
-.guide #sheettitle{font-family:Georgia,serif;font-size:22px;font-weight:500}
-.guide #sheethead{border-bottom:1px solid var(--line);padding-top:8px;background:var(--cream)}
-.guide #body{padding-top:15px;padding-bottom:21px;overflow-wrap:anywhere}
-.guide #actions>*{min-width:0}
-.guide #actions>button+button{flex:2.2}
-.journey{display:flex;gap:6px;color:#65727a;margin:0 0 17px;font:11px/1.3 system-ui,sans-serif;text-align:center}
-.journey span{flex:1;min-width:0;padding-top:6px;border-top:4px solid #dddcd5;white-space:nowrap}
-.journey .here{color:var(--green);border-color:var(--green);font-weight:700}
-.journey .past{color:#39665b;border-color:#90b3a5}
-.guide h1{font-size:clamp(24px,6.8vw,32px);line-height:1.14}
-.guide p,.guide .notice{font-size:13.5px;line-height:1.5;margin:5px 0 10px}
-.guide p b{color:var(--ink)}
-.guide .intro{font-size:14px;margin:7px 0 14px}
-.guide h3{font-size:15px;line-height:1.35}
-.guide section{margin:14px 0 8px}
-.guide .full{min-height:43px;font-size:14px}
-.guide .notice{margin:12px 0;padding:11px 13px}
-.guide .choices{display:flex;padding:4px;gap:4px;background:#efeee7;border-radius:12px;margin:10px 0}
-.guide .choices button{padding:6px 3px;border-radius:9px;border:0;flex:1;font-size:12px;min-width:0}
-.guide .choices button:not(.on){background:none}
-.guide canvas{border-radius:11px;width:100%;height:auto}
-.guide .compare{display:grid;grid-template-columns:1fr 1.55fr;gap:8px;align-items:center}
-.guide #which{text-align:center;background:var(--cream);padding:8px;margin:9px 0;border-radius:10px;font-weight:650}
-.guide .regions,.guide .numbers{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0}
-.guide .regions>span{display:flex;align-items:center;gap:5px;font-size:12px;white-space:nowrap;padding:6px 7px;background:var(--cream);border-radius:12px}
-.guide .numbers span{background:var(--cream);border-radius:10px;flex:1;padding:10px 12px;color:var(--muted);font-size:12px}
-.guide .numbers b{display:block;font:21px Georgia,serif;color:var(--ink);margin-bottom:4px}
-.guide label{margin-top:10px}
-.guide input,.guide textarea{font-size:15px;line-height:1.45}
-.guide details{padding:14px 0}
-.guide summary{font-size:14px}
-.guide .link{padding-left:0}
-.guide #mail-body{min-height:220px}
-.guide .link.full{padding-left:10px}
-@media(max-width:349px){.guide #body{padding-left:12px;padding-right:12px}.journey{font-size:10px;gap:3px}.guide .numbers b{font-size:18px}}
-@media(max-height:480px){.guide #sheethead{padding-top:0;padding-bottom:0}.guide #actions{padding:5px 16px}}
+article.guide{height:min(97%,960px);max-height:98%;overflow:hidden;background:#fffefa;font:16px/1.5 system-ui,sans-serif}
+.guide #sheettitle{font:650 16px/1.3 system-ui,sans-serif;letter-spacing:.01em;color:var(--green)}
+.guide #sheethead{background:#f3f5ee;padding:5px 12px 4px 18px}
+.guide #body{padding:0 18px 24px;overflow-wrap:anywhere}
+.guide #actions{padding:10px 14px;box-shadow:0 -3px 14px #19281e08}
+.guide #actions>*{min-width:0;font-size:16px;min-height:48px}
+.guide #actions>button+button{flex:2.5}
+.guide button[data-guide]{font-size:15px;min-height:46px;padding:9px 11px;font-weight:640;white-space:normal;min-width:0}
+.guide button.on{background:var(--mint);color:#09463c;border:1.5px solid var(--green)}
+.guide .gw{width:100%;margin-top:7px}
+.guide .gbar{display:flex;gap:4px;margin:0 -18px 15px}
+.guide .gbar i{height:4px;flex:1;background:#e2e4de}
+.guide .gbar i.past{background:#81b2a1}.guide .gbar i.here{background:var(--green)}
+.guide h1{font:600 clamp(26px,7.3vw,32px)/1.13 Georgia,"Noto Serif",serif;letter-spacing:-.025em;margin:0 0 8px}
+.guide p,.guide .gnote{font:400 16px/1.5 system-ui,sans-serif;color:#384f59;margin:6px 0 12px}
+.guide h3{font-size:18px;line-height:1.32;margin:19px 0 5px}
+.guide .gnote{background:#e4f2e9;color:#165445;padding:13px 14px;border-radius:14px;margin:13px 0}
+.guide .gpair{display:flex;gap:8px;margin:10px 0}
+.guide .gpair>*{flex:1;min-width:0}
+.guide label{font-size:15px;margin:7px 0;color:var(--ink)}
+.guide input:not([type=range]),.guide select,.guide textarea{font-size:16px;min-height:44px;line-height:1.35}
+.guide textarea{resize:vertical}
+.guide details{border-top:1px solid var(--line);padding:8px 0 4px;margin:12px 0 0}
+.guide summary{font-weight:650;cursor:pointer;min-height:40px;padding:7px 0;color:var(--green)}
+.guide .gfigure{border-radius:15px;background:#edeee9;display:flex;justify-content:center;overflow:hidden;margin:10px 0 5px}
+.guide .gfigure canvas{display:block;width:100%;max-height:31vh;object-fit:contain}
+.guide .gfigure.lens canvas{width:auto;max-width:100%;max-height:25vh;object-fit:fill}
+.guide .gcaption{font-size:14px;color:#485d66;text-align:center;margin:4px 0 9px}
+.guide .gsw{display:inline-block;vertical-align:middle;flex:none;width:20px;height:20px;border-radius:50%;border:1px solid #0003;box-shadow:0 0 0 2px white;margin:2px 4px}
+.guide .gchips{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;margin:9px 0}
+.guide .gchips button{flex:auto}
+.guide .gpath{border-left:2px solid #a3c4af;padding:0 0 0 14px;margin:14px 0 0}
+.guide .gpath p{font-size:15px}
+.guide .gpath strong{color:#155a4e}
+.guide .gfail{padding:10px;border:1px solid #945243;border-radius:12px;color:#823c2e}
+.guide .gfootnote{color:var(--muted);font-size:14px}
+.guide .gname{font-weight:650;overflow-wrap:anywhere;color:var(--green)}
+.guide .gstep{display:flex;gap:10px;align-items:center;padding:8px 2px;border-bottom:1px solid var(--line)}
+.guide .gstep>span{flex:1;min-width:0}.guide .gstep small{display:block;font-size:14px;color:var(--muted)}
+.guide .gstep button{flex:none}
+@media(max-width:350px){
+ .guide #body{padding-left:13px;padding-right:13px}
+ .guide .gbar{margin-left:-13px;margin-right:-13px}
+ .guide button[data-guide]{font-size:14px;padding:8px}
+ .guide #actions{padding:8px}
+}
+@media(max-height:480px){.guide #sheethead{padding:1px 10px}.guide #actions{padding:5px 9px}.guide #actions>*{min-height:41px}.guide .gfigure canvas,.guide .gfigure.lens canvas{max-height:57vh}}

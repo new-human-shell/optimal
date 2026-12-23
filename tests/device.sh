@@ -33,7 +33,7 @@ def wait_for(phrase, tap=False, retry=None):
         if not tried and retry and time.monotonic() > deadline - 20:
             tried=True
             print('Checking if first tap landed', flush=True)
-            if not any("from sketch to baby wrap" in n.get("text","").lower() for n in tree.iter("node")):
+            if not any("from sketch to woven wrap" in n.get("text","").lower() for n in tree.iter("node")):
                 wait_for(retry,True)
                 continue
         # WebView containers can repeat every child label. Match a real button
@@ -66,13 +66,14 @@ def wait_for(phrase, tap=False, retry=None):
 try:
     wait_for("ice plum")
     wait_for("hello world", True)
-    wait_for("explore the art",True,"hello world")
+    wait_for("try a pencil sketch",True,"hello world")
+    wait_for("make a repeat",True)
     for button in ("choose weave", "pocket weave"):
         wait_for(button, True)
     wait_for("two layers that trade places")
     for button in ("check threads", "get mill files", "review email with zip"):
         wait_for(button, True)
-    wait_for("ice-plum-pocket.zip")
+    wait_for("plum-study-pocket.zip")
     wait_for("choose email app", True)
     # Stop at the Android chooser. Never select a destination.
     for i in range(50):
@@ -82,7 +83,7 @@ try:
             break
     else:
         sys.exit("Android chooser did not open")
-    print("Optimal opened the pocket example, created the ZIP and reached the Android chooser.")
+    print("Optimal traced a drawing and chose pocket weave, created the ZIP and reached the Android chooser.")
 finally:
     adb("shell", "rm", "-f", path)
 PY

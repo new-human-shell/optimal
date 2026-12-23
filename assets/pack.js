@@ -84,7 +84,7 @@
   const pct = v => (100 * v).toFixed(1) + '%';
   const measure = v => v === Infinity ? 'Unbound 未交织' : num(v);
   const bindingName = i => 'bindings/' + String(i).padStart(3, '0') + '.bmp';
-  const purpose = 'Quotation only. No order or production commitment. No machine controls. Do not use to carry a child.';
+  const purpose = 'Quotation only. No order or production commitment. No machine controls. For design review.';
   const purposeZh = '仅供询价，不构成订单或生产承诺。未包含织机控制信息。不得用于承载婴幼儿。';
   function details(p, m) {
     const nx = m.nx, ny = m.ny, max = Math.max(...m.runs[0], ...m.runs[1]);

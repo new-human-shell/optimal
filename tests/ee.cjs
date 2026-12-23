@@ -9,8 +9,9 @@ const E = require('../assets/engine.js');
 const Project = require('../assets/project.js');
 const ice = fs.readFileSync(path.join(__dirname, '../assets/ice.tif'));
 const p = Project.newProject(E.tiff(ice));
-assert.throws(() => EE.make({...p, mmH: 355}), /original Ice Plum/);
-assert.throws(() => EE.make({...p, art: {...p.art, palette:['#010203']}}), /original Ice Plum/);
+assert.throws(() => EE.make({...p, mmH: 0}), /1,500/);
+assert.throws(() => EE.make({...p, mmW: 1501}), /1,500/);
+assert.throws(() => EE.make({...p, art: {...p.art, palette:['#010203']}}), /indexed design/);
 const zip = EE.make(p);
 assert(zip instanceof Uint8Array && zip.length < 3000000);
 const py = `
@@ -26,7 +27,7 @@ except ImportError:
 with ZipFile(BytesIO(sys.stdin.buffer.read())) as z:
     assert z.testzip() is None and len(z.namelist()) == 4
     brief = z.read('REQUEST.txt').decode('utf-8')
-    for phrase in ['#11253F', '#354F71', '#E7C977', 'No infant carrying', 'polyester']:
+    for phrase in ['#11253F', '#354F71', '#E7C977', 'artwork proof only', 'polyester']:
         assert phrase in brief
     svg = ElementTree.fromstring(z.read('Ice-Plum-35cm.svg'))
     assert svg.get('width') == svg.get('height') == '350mm'
@@ -76,3 +77,63 @@ for (const [w,raw] of [[2100,data.subarray(0,offset)], [9000,data.subarray(offse
   }
 }
 console.log('PASS  EE artwork proof, 35 and 150 cm TIFFs at 60 px/cm, all 23,310,000 pixels, SVG and terms');
+
+// A new name, arbitrary clean colours and a non-square, fractional repeat.
+const custom = Project.newProject({w:9,h:5,a:Uint8Array.from({length:45},(_,i)=>(i%8)),
+  palette:['#090807','#212233','#764632','#11aa42','#aa5284','#773311','#addfee','#402211']},
+  '水莲 / Sample\n2026');
+custom.mmW=120.15;
+custom.mmH=60.25;
+const unpack = `
+from io import BytesIO
+from struct import unpack_from, pack
+from zipfile import ZipFile
+from xml.etree import ElementTree as ET
+import sys
+with ZipFile(BytesIO(sys.stdin.buffer.read())) as z:
+    assert z.testzip() is None
+    names = z.namelist()
+    assert not any('/' in name or '..' in name or 'Ice' in name for name in names)
+    assert len(names) == 4
+    brief = z.read('REQUEST.txt').decode()
+    for word in ['水莲 / Sample 2026','Index 7    #402211','12.015 × 6.025 cm','150 × 6.025 cm']:
+        assert word in brief
+    for word in ['Ice Plum','ICE PLUM','35 cm','35 × 35','Pale gold','11253F','Deep navy']:
+        assert word not in brief
+    assert all(name in brief for name in names[1:])
+    svg=ET.fromstring(z.read(names[3]))
+    assert svg.get('width')=='120.15mm' and svg.get('height')=='60.25mm'
+    assert len(svg)==8
+    for name,microns in [(names[1],120150),(names[2],1500000)]:
+        data=z.read(name)
+        tags={}
+        for k in range(unpack_from('<H',data,8)[0]):
+            key,_,_,value=unpack_from('<HHII',data,10+k*12)
+            tags[key]=value
+        assert tags[296]==3
+        for key,dim,physical in [(282,256,microns),(283,257,60250)]:
+            n,d = unpack_from('<II',data,tags[key])
+            assert n / d >= 60 and tags[dim]*d*10000 == n*physical
+        sys.stdout.buffer.write(pack('<I',len(data))+data)
+`;
+const proof=spawnSync('python3',['-c',unpack],{input:EE.make(custom),maxBuffer:8000000});
+assert.equal(proof.status,0,proof.stderr.toString());
+let k=0;
+for(const w of [721,9000]){
+ const n=proof.stdout.readUInt32LE(k);k+=4;
+ const tile=E.tiff(proof.stdout.subarray(k,k+n));k+=n;
+ assert.deepEqual([tile.w,tile.h,tile.palette],[w,362,custom.art.palette]);
+ for(let x=0;x<w;x++)for(let y=0;y<tile.h;y++){
+   const srcY=Math.floor((y+.5)*5/362);
+   const srcX=w===721?Math.floor((x+.5)*9/721):Math.floor((((2*x+1)*10)%14418)*9/14418);
+   if(tile.a[y*w+x]!==custom.art.a[srcY*9+srcX])assert.fail('Incorrect rectangular repeat at '+x+','+y);
+ }
+}
+const busy=Project.newProject({w:920,h:920,a:Uint8Array.from({length:920*920},(_,i)=>(i+Math.floor(i/920))&1),palette:['#ffffff','#131313']},'Tiny grid');
+busy.mmW=busy.mmH=153.333;
+const dense=Buffer.from(EE.make(busy));
+assert.ok(!dense.includes('.svg'));
+assert.ok(dense.includes('150cm.tif'));
+const same=Buffer.from(EE.make({...custom,mmH:1500,mmW:1500}));
+assert.ok(same.includes('panel-150cm.tif')&&!same.includes('.svg'));
+console.log('PASS  EE arbitrary artwork, fractional scale, 8 colours, safe names, identical-width tile and optional SVG fallback');
