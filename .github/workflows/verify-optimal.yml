@@ -12,12 +12,14 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          sparse-checkout: .github
+          sparse-checkout: |
+            .github
+            optimal/assets
           persist-credentials: false
       - name: Check the Android list and download both copies
         run: |
           python3 - <<'PY'
-          import hashlib, json, pathlib, time, urllib.request
+          import hashlib, io, json, pathlib, time, urllib.request, zipfile
           from html.parser import HTMLParser
           from urllib.parse import urljoin, urlparse
           class Links(HTMLParser):
@@ -48,9 +50,17 @@ jobs:
               assert all(any(h.endswith('/'+app+'.apk') for h in links) for app in ['weboard','yhwh-mobile','yhwh-cloud','nostalgia'])
               apk=get(found[0])
               assert hashlib.sha256(apk).hexdigest()==receipt['sha']
+              with zipfile.ZipFile(io.BytesIO(apk)) as signed:
+                  assert signed.testzip() is None
+                  local=pathlib.Path('optimal/assets')
+                  for item in local.iterdir():
+                      if item.is_file():
+                          assert signed.read('assets/'+item.name)==item.read_bytes(),item.name
+                  print(host,'all editor and lesson assets match the tested source')
               print(host,'verified live release',len(apk),'bytes', flush=True)
               pathlib.Path('optimal.apk').write_bytes(apk)
           PY
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging optimal.apk | grep -F "package: name='com.thedynamiclinker.optimal' versionCode='$(jq -r .code .github/optimal-receipt.json)' versionName='$(jq -r .version .github/optimal-receipt.json)'"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs optimal.apk | grep -F "$(jq -r .signer .github/optimal-receipt.json)"
       - uses: actions/upload-artifact@v4
         with:
