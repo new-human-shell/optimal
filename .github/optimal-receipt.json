@@ -1,8 +1,8 @@
 {
-  "code": "7",
-  "version": "1.2.1",
-  "sha": "4c26ff0249f898d94ed9dece8e29729262e120c829d2da250230569be9a2a0cb",
+  "code": "8",
+  "version": "1.2.2",
+  "sha": "acad5171787dd520d0e412e6800cae3cbcb81deae90b295efb5f3cc9e3a26cef",
   "signer": "c996ea1145eca5e907f031ac751b6d77ef44c9d04476cfcfe2ff9e94009743d1",
-  "source": "62ff2a3c8683886f8c38c4d501bcb673e8ebe5c8",
-  "publisher": "794c684824b2508250d69b10afc6ba104a136285"
+  "source": "954b4f3e72610fc57174613c79af91a39505a085",
+  "publisher": "d6f50b25a4bac94b53e2e3748d1fc215a6e0c00c"
 }

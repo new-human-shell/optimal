@@ -1,4 +1,4 @@
-# Optimal 1.2.1
+# Optimal 1.2.2
 
 Optimal turns a drawing into a request for a woven sample. The default project is a 70 × 460 cm cotton wrap. The editor and six-step guide run on the phone. All size, yarn and draft choices remain provisional until a mill reviews them.
 
@@ -31,6 +31,15 @@ In Prepare, open **Ask AI for help**. For an eligible personal, locally running 
 
 Android Internet permission supports the optional native connection. Network loads are blocked inside the editor WebView. The native client uses PKCE and a temporary loopback callback. Android Keystore protects the key used to encrypt local account records. Sign out from the panel and use [Manage usage](https://chatgpt.com/settings/usage) to review access and limits. Review [plan usage eligibility](https://developers.openai.com/siwc/token-sharing-open-source/) before distributing a commercial version.
 
+### Returning from the browser
+
+During sign-in, Android keeps the local callback available with a temporary foreground service. The service starts before the browser opens. It ends after the exchange, cancellation or timeout. The listener accepts a return on this device only and waits up to ten minutes. The optional **Return to Optimal** button opens the app without passing it account data. You can also switch apps manually. The panel shows **ChatGPT connected** once the app verifies and saves the account.
+
+- **Retry sign-in** continues an unfinished registration, including one from 1.2.1, with a fresh browser approval.
+- **Enable plan access** requests plan permission for a signed-in account. Model discovery and inference require that permission.
+- **Reload models** updates the model list. An unavailable catalog does not discard your account.
+- **Copy details** copies a short step and diagnostic category. Never share an approval URL, browser code, password or token when reporting problems.
+
 ## Editor
 
 1. In **Design**, choose **Open image** for a PNG, JPEG, WebP, a browser-renderable SVG, an 8-bit indexed TIFF, a 1-bit BMP draft or an Optimal project. For a generated image, request a flat, straight-on, seamless pattern on a plain background, with solid regions and no folds, simulated cloth texture, labels or mockup. For a paper drawing, use even lighting and crop away page edges.
@@ -52,6 +61,6 @@ bash tests/export-buffer.sh
 bash build.sh
 ```
 
-A local build uses a local signing identity and cannot replace a build signed by the distribution service. The private build workflow runs the mobile browser test with Playwright and Chrome. The emulator smoke test is opt-in after the first release using the commit tag [emulator]. It runs synthetic offline protocol tests, checks the recipient clipboard, traces a pencil sketch, creates a pocket ZIP and stops at the Android chooser. Browser checks include the clipboard contents, email and ZIP fields for custom art, and simulated AI settings. Actual account access and physical cameras require a separate device check. The publisher signs the release independently.
+A local build uses a local signing identity and cannot replace a build signed by the distribution service. The private build workflow runs the mobile browser test with Playwright and Chrome. The emulator smoke test is opt-in after the first release using the commit tag [emulator]. It runs synthetic offline protocol tests, checks the recipient clipboard, traces a pencil sketch, creates a pocket ZIP and stops at the Android chooser. Browser checks include the clipboard contents, email and ZIP fields for custom art, and simulated AI settings. The isolated auth-device.sh test builds a disposable emulator-only package with synthetic responses. It exercises a 19-second background interval, real loopback callback, signature checks, model selection, simulated image suggestions and a full process restart. The published APK contains no fixture or test account. Actual account access and physical cameras require a separate device check. The publisher signs the release independently.
 
 To release, use the optimal-release artifact of a successful build. Copy only the sealed optimal.cms and release.json into .github/optimal/ on the website repository's deploy/optimal branch. Verify the matching version, package, signer and download hashes reported there. Keep the editable source and test artifacts in this private repository.
