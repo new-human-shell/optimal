@@ -19,8 +19,10 @@ path = f"/data/local/tmp/optimal-{os.getpid()}.xml"
 def adb(*args):
     return subprocess.check_output(["adb", *args], stderr=subprocess.DEVNULL, timeout=15)
 
-def wait_for(phrase, tap=False):
-    deadline = time.monotonic() + 42
+def wait_for(phrase, tap=False, retry=None):
+    tried = False
+    seen=set()
+    deadline = time.monotonic() + 35
     while time.monotonic() < deadline:
         time.sleep(1)
         try:
@@ -28,10 +30,19 @@ def wait_for(phrase, tap=False):
             tree = ET.fromstring(adb("exec-out", "cat", path))
         except (ET.ParseError, subprocess.SubprocessError):
             continue
+        if not tried and retry and time.monotonic() > deadline - 20:
+            tried=True
+            print('Checking if first tap landed', flush=True)
+            if not any("from sketch to baby wrap" in n.get("text","").lower() for n in tree.iter("node")):
+                wait_for(retry,True)
+                continue
         for n in tree.iter("node"):
             if n.get("package") != app:
                 continue
             label = " ".join(n.get(k, "") for k in ("text","content-desc")).lower()
+            if label.strip() and label not in seen:
+                seen.add(label)
+                print("Visible while awaiting",phrase,repr(label[:95]),n.get('bounds',''), flush=True)
             if phrase not in label:
                 continue
             if not tap:
@@ -41,14 +52,18 @@ def wait_for(phrase, tap=False):
                 continue
             x, y, r, b = map(int, re.findall(r"-?\d+", bounds))
             if r>x and b>y:
+                print("Tap",phrase,bounds,flush=True)
                 adb("shell","input","tap",str((x+r)//2),str((y+b)//2))
                 return
+    with open("optimal/build/timeout.png","wb") as f:
+        f.write(adb("exec-out","screencap","-p"))
     sys.exit("Timed out in Optimal waiting for " + phrase)
 
 try:
     wait_for("ice plum")
     wait_for("hello world", True)
-    for button in ("explore the art", "choose weave", "pocket weave"):
+    wait_for("explore the art",True,"hello world")
+    for button in ("choose weave", "pocket weave"):
         wait_for(button, True)
     wait_for("two layers that trade places")
     for button in ("check threads", "get mill files", "review email with zip"):

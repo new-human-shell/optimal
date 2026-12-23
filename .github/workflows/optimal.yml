@@ -81,7 +81,16 @@ jobs:
         with:
           api-level: 35
           arch: x86_64
+          profile: pixel_6
           target: default
           disable-animations: true
           script: bash optimal/tests/device.sh optimal/build/optimal.apk
 
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: device-image
+          path: optimal/build/timeout.png
+          retention-days: 1
+          if-no-files-found: ignore
