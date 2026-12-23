@@ -36,14 +36,18 @@ def wait_for(phrase, tap=False, retry=None):
             if not any("from sketch to baby wrap" in n.get("text","").lower() for n in tree.iter("node")):
                 wait_for(retry,True)
                 continue
-        for n in tree.iter("node"):
+        # WebView containers can repeat every child label. Match a real button
+        # by its compact caption before considering any child text bounds.
+        nodes=sorted(tree.iter("node"), key=lambda n: (not n.get("class","").endswith("Button"),
+                     len(n.get("text",""))+len(n.get("content-desc",""))))
+        for n in nodes:
             if n.get("package") != app:
                 continue
             label = " ".join(n.get(k, "") for k in ("text","content-desc")).lower()
-            if label.strip() and label not in seen:
+            if phrase in label and label not in seen:
                 seen.add(label)
                 print("Visible while awaiting",phrase,repr(label[:95]),n.get('bounds',''), flush=True)
-            if phrase not in label:
+            if phrase not in label or (tap and len(label.strip()) > 65):
                 continue
             if not tap:
                 return
