@@ -1,0 +1,59 @@
+name: Verify posted Optimal release
+on:
+  push:
+    branches: [apps/optimal]
+    paths: [".github/optimal-receipt.json", ".github/workflows/verify-optimal.yml"]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: .github
+          persist-credentials: false
+      - name: Check the Android list and download both copies
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, pathlib, time, urllib.request
+          from html.parser import HTMLParser
+          from urllib.parse import urljoin, urlparse
+          class Links(HTMLParser):
+              def __init__(self, page):
+                  super().__init__()
+                  self.links=[]
+                  self.feed(page)
+              def handle_starttag(self, tag, attrs):
+                  if tag=='a':
+                      self.links.append(dict(attrs).get('href',''))
+          receipt=json.loads(pathlib.Path('.github/optimal-receipt.json').read_text())
+          def get(url):
+              req=urllib.request.Request(url,headers={'Cache-Control':'no-cache','User-Agent':'Optimal release check'})
+              return urllib.request.urlopen(req,timeout=20).read()
+          for host in ('thedynamiclinker.com','ld0.org'):
+              home='https://'+host+'/'
+              page=home+'yhwh/android/mobile/'
+              entry=Links(get(home).decode()).links
+              print(host,'Android entry on homepage',any(urlparse(urljoin(home,h)).path.rstrip('/')=='/yhwh/android/mobile' for h in entry),flush=True)
+              for i in range(9):
+                  data=get(page).decode()
+                  links=Links(data).links
+                  found=[urljoin(page,h) for h in links if urlparse(h).path.endswith('/optimal.apk')]
+                  print(host,'unlisted', 'noindex' in data,'Optimal entries',len(found),'APK count',sum('.apk' in x for x in links),flush=True)
+                  if found: break
+                  time.sleep(5)
+              assert found==[home+'yhwh/android/optimal.apk'] and 'noindex' in data and 'Optimal' in data
+              assert all(any(h.endswith('/'+app+'.apk') for h in links) for app in ['weboard','yhwh-mobile','yhwh-cloud','nostalgia'])
+              apk=get(found[0])
+              assert hashlib.sha256(apk).hexdigest()==receipt['sha']
+              print(host,'verified live release',len(apk),'bytes', flush=True)
+              pathlib.Path('optimal.apk').write_bytes(apk)
+          PY
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs optimal.apk | grep -F "$(jq -r .signer .github/optimal-receipt.json)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-optimal
+          path: optimal.apk
+          retention-days: 2
