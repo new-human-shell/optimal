@@ -1,0 +1,6 @@
+/build/
+/.github/optimal/
+__pycache__/
+*.keystore
+*.p12
+*.jks
