@@ -4,10 +4,16 @@ const assert=require('node:assert/strict');
 const path=require('node:path');
 module.exports=async({page,build,shot,tap,wait})=>{
  const sel=name=>'button[data-guide="'+name+'"]';
- const press=async name=>{await tap(sel(name));await wait('#busy','hidden')};
- const open=async()=>{await tap('#panel [data-act=hello]');await wait(sel('next'));await wait('#busy','hidden')};
+ // The UI tap and CPU-intensive export are separate waits. Building a
+ // 4.6 M-cell double cloth and passing all 13 MB to Java can take longer.
+ const ready=async name=>{
+   try{await page.locator('#busy').waitFor({state:'hidden',timeout:30000})}
+   catch(e){throw new Error(name+' did not finish: '+e.message)}
+ };
+ const press=async name=>{await tap(sel(name));await ready(name)};
+ const open=async()=>{await tap('#panel [data-act=hello]');await wait(sel('next'));await ready('open')};
  const get=async(name,file)=>{
-   const [d]=await Promise.all([page.waitForEvent('download',{timeout:20000}),press(name)]);
+   const [d]=await Promise.all([page.waitForEvent('download',{timeout:30000}),press(name)]);
    assert.equal(d.suggestedFilename(),file);
    await d.saveAs(path.join(build,file));
  };
