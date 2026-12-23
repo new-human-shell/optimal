@@ -59,7 +59,7 @@ def wait_for(phrase, tap=False, retry=None):
                 print("Tap",phrase,bounds,flush=True)
                 adb("shell","input","tap",str((x+r)//2),str((y+b)//2))
                 return
-    with open("optimal/build/timeout.png","wb") as f:
+    with open("build/timeout.png","wb") as f:
         f.write(adb("exec-out","screencap","-p"))
     sys.exit("Timed out in Optimal waiting for " + phrase)
 

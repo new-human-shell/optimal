@@ -19,7 +19,7 @@ Try asking for “a tool on Weave that lets me choose the number of threads over
 3. Tap **Test connection** once. The app refreshes the model list, sends one random short code to the selected model and waits for a completed stream containing the expected answer. It sends no drawings or current prompt. This can use plan allowance or paid credits.
 4. **Live reply verified** shows the selected model and time, plus token counts and a request ID when available. The test is never automatically retried. The result stays on this panel when you open **Manage usage**. Switching accounts or closing and reopening the workshop clears it.
 
-OpenAI does not identify a credit debit in the model reply. Use [ChatGPT Usage](https://chatgpt.com/settings/usage) to confirm it separately. For personal accounts, included usage must have run out, credit use must be enabled and Optimal’s limit must be 100%. A matching entry for Optimal is the strongest evidence. Concurrent usage and rounding can make a balance change inconclusive. Keep purchases and app permissions under your own control.
+The model reply reports no information about which balance paid for it. Use [ChatGPT Usage](https://chatgpt.com/settings/usage) to confirm it separately. For personal accounts, included usage must have run out, credit use must be enabled and Optimal’s limit must be 100%. Look for matching credit activity for Optimal. Concurrent usage and rounding can make a balance change inconclusive. Keep purchases and app permissions under your own control.
 
 ## Agent workshop
 
@@ -107,6 +107,10 @@ During sign-in, Android keeps the local callback available with a temporary fore
 6. **Export** lets you save a .optimal project, individual files, or a ZIP for the weaving technician. The ZIP includes a bilingual English/Chinese review sheet. Extract the ZIP before opening mill-sheet.html to display its images. The design and thread map are distinct indexed TIFFs. The lift BMP already includes the manual changes. For drafts of up to 6.25 million crossings, the AdaCAD export is available separately and included in the mill ZIP when space permits. SVG is included if the contour complexity permits. A mill must approve the yarns, density, finishing, selvedges, production controls and loom-specific format. This app does not generate a machine-specific production card.
 
 Imports are flattened to editable regions. Keep the original art separately. The long edge is limited to 1,800 pixels during photographic separation and up to 3,000 pixels at layout. Native project files accept up to 9 million indexed artwork pixels, 8 regions and 12 million crossings. Large jobs can need considerable memory. Camera and shared pictures use local temporary storage. HEIC and HEIF depend on Android codec support. The most recent project is autosaved locally. Uninstalling removes that draft. Export a copy through Android's document picker.
+
+## Original source history
+
+The [original-history branch](https://github.com/new-human-shell/optimal/tree/original-history) preserves the exact Git commits through version 1.5.1. The main branch contains the same source trees under new commit IDs.
 
 ## Build and test
 
