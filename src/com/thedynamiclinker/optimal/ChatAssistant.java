@@ -47,7 +47,7 @@ final class ChatAssistant {
     private final PlanProtocol net=new PlanProtocol();
     private volatile ServerSocket receiver;
     private JSONObject db;
-    private JSONArray models=new JSONArray();
+    private JSONArray models=new JSONArray(), textModels=new JSONArray();
     private static final String KEY="Optimal-Plan-1";
     private static final String DYNAMIC="dynamic_agent_client";
     private static final String REVOKE=ISSUER+"/api/accounts/oauth/revoke";
@@ -237,10 +237,9 @@ final class ChatAssistant {
         JSONObject identity=claims(tokens.getString("id_token"),client,nonce,keys,now());
         if(p.has("sub")&&!p.getString("sub").equals(identity.getString("sub")))throw new SecurityException();
         if(ticket!=version.get())return;
-        JSONObject next=new JSONObject().put("client",client).put("sub",identity.getString("sub"))
-            .put("email",identity.optString("email",null));
         stage="Plan permissions";
-        update(next,tokens);
+        JSONObject next=credentials(tokens,null,now()).put("client",client).put("sub",identity.getString("sub"))
+            .put("email",identity.optString("email",null));
         stage="Save account";
         profiles().put(i,next);
         db.remove("pending");select(i);
@@ -250,43 +249,68 @@ final class ChatAssistant {
     }
     private void select(int i)throws Exception{
         profiles().getJSONObject(i);
-        db.put("selected",i);models=new JSONArray();save();
+        db.put("selected",i);models=new JSONArray();textModels=new JSONArray();save();
     }
-    private void update(JSONObject p,JSONObject r)throws Exception{
-        String scope=r.optString("scope",p.optString("scope",""));
-        if(!"Bearer".equalsIgnoreCase(r.optString("token_type","Bearer")))throw new SecurityException();
-        String access=r.getString("access_token");long expires=now()+r.getLong("expires_in");
-        if(access.isEmpty()||expires<=now())throw new SecurityException();
-        p.put("scope",scope).put("access",access).put("expires",expires);
-        for(String k:new String[]{"refresh_token","id_token"})if(!r.isNull(k))p.put(k,r.getString(k));
-    }
-    private String access()throws Exception{
-        JSONObject p=current();
-        if(!granted(p.optString("scope")))throw new Notice("Enable ChatGPT plan usage before requesting suggestions.");
-        if(p.optLong("expires")<now()+90){
-            String prior=stage;stage="Refresh sign-in";
+    private JSONObject refresh(JSONObject p)throws Exception{
+        JSONObject next=p.optJSONObject("rotation");
+        String client=p.getString("client"),subject=p.getString("sub");
+        if(next==null){
             if(!p.has("refresh_token"))throw new Notice("Sign in again to request suggestions.");
-            String form=form("grant_type","refresh_token","client_id",p.getString("client"),
+            String form=form("grant_type","refresh_token","client_id",client,
                 "refresh_token",p.getString("refresh_token"),"resource",API);
-            try{update(p,new JSONObject(net.request(TOKEN,null,form,false)));save();}
+            String response;
+            try{response=net.request(TOKEN,null,form,false);}
             catch(HttpFailure ex){
                 if(ex.unusableRefresh()){clear(p);throw new Notice("This connection has expired. Reconnect your account.");}
                 throw ex;
             }
+            long received=now();
+            try{next=credentials(new JSONObject(response),p.getString("scope"),received);}
+            catch(Exception malformed){clear(p);throw new Notice("Could not confirm renewal. Sign in again.");}
+            // The previous grant may be spent. Preserve the response under the
+            // same encryption before fetching keys, separate from usable access.
+            if(next.has("id_token")){
+                p.put("rotation",next.put("received",received));
+                save();
+            }
+        }
+        String email=p.optString("email",null);
+        if(next.has("id_token")){
+            stage="Verify renewal";
+            JSONArray keys=new JSONObject(net.request(ISSUER+"/.well-known/jwks.json",null,null,false)).getJSONArray("keys");
+            try{
+                JSONObject id=refreshClaims(next.getString("id_token"),client,subject,keys,next.getLong("received"));
+                email=id.optString("email",email);
+            }catch(Exception invalid){clear(p);throw new Notice("Could not verify renewal for this account. Sign in again.");}
+            next.remove("received");
+        }else next.put("id_token",p.getString("id_token"));
+        next.put("email",email).put("client",client).put("sub",subject);
+        profiles().put(db.getInt("selected"),next);
+        save();
+        return next;
+    }
+    private String access()throws Exception{
+        JSONObject p=current();
+        if(!granted(p.optString("scope")))throw new Notice("Enable ChatGPT plan usage before requesting suggestions.");
+        if(p.has("rotation")||p.optLong("expires")<now()+90){
+            String prior=stage;stage="Refresh sign-in";
+            p=refresh(p);
             if(!granted(p.optString("scope")))throw new Notice("Reconnect and enable ChatGPT plan use.");
+            if(p.getLong("expires")<=now())throw new Notice("The saved approval expired. Retry the request.");
             stage=prior;
         }
         return p.getString("access");
     }
     private void clear(JSONObject p)throws Exception{
-        for(String k:new String[]{"refresh_token","access","id_token","scope","expires"})p.remove(k);
-        models=new JSONArray();save();
+        for(String k:new String[]{"refresh_token","access","id_token","scope","expires","rotation"})p.remove(k);
+        models=new JSONArray();textModels=new JSONArray();save();
     }
     private void signOut()throws Exception{
         JSONObject p=current();
         try{
-            if(p.has("refresh_token")){
-                String data=form("token",p.getString("refresh_token"),"token_type_hint","refresh_token","client_id",p.getString("client"));
+            JSONObject latest=p.has("rotation")?p.getJSONObject("rotation"):p;
+            if(latest.has("refresh_token")){
+                String data=form("token",latest.getString("refresh_token"),"token_type_hint","refresh_token","client_id",p.getString("client"));
                 for(int i=0;i<2;i++)try{net.request(REVOKE,null,data,false);break;}
                 catch(Exception ex){if(i==1)throw new Notice("Signed out on this phone. Couldn’t confirm revocation. Review access in ChatGPT.");}
             }
@@ -296,6 +320,18 @@ final class ChatAssistant {
         stage="Load models";
         models=new JSONArray();
         models=catalog(net.request(API+"/models",access(),null,false));
+    }
+    private void discoverText()throws Exception{
+        stage="Load models";
+        textModels=new JSONArray();
+        textModels=catalog(net.request(API+"/models",access(),null,false),false);
+    }
+    private String extend(JSONObject data)throws Exception{
+        stage="Design tool";
+        String model=data.getString("model");
+        for(int i=0;i<textModels.length();i++)if(model.equals(textModels.getJSONObject(i).getString("slug")))
+            return net.request(API+"/responses",access(),toolRequest(model,data),true);
+        throw new Notice("Reload the available models and choose one.");
     }
     private String analyze(JSONObject data)throws Exception{
         stage="Photo suggestions";
@@ -322,13 +358,13 @@ final class ChatAssistant {
             JSONArray labels=new JSONArray();
             if(db!=null)for(int i=0;i<profiles().length();i++){
                 JSONObject p=profiles().getJSONObject(i);
-                boolean verified=p.has("sub")&&p.has("access");
+                boolean verified=p.has("sub")&&p.has("id_token");
                 labels.put(new JSONObject().put("email",p.optString("email","Account "+(i+1)))
                     .put("pending",!p.has("sub")).put("signedIn",verified)
-                    .put("connected",verified&&granted(p.optString("scope"))));
+                    .put("connected",verified&&p.has("access")&&granted(p.optString("scope"))));
             }
             JSONObject packet=new JSONObject().put("type",op).put("message",message).put("result",result)
-                .put("selected",selection()).put("models",models).put("accounts",labels);
+                .put("selected",selection()).put("models",models).put("textModels",textModels).put("accounts",labels);
             if(message!=null)packet.put("stage",stage).put("reason",reason);
             String js="window.dispatchEvent(new CustomEvent('plan-result',{detail:JSON.parse("+JSONObject.quote(packet.toString())+")}))";
             main.post(()->{
@@ -365,6 +401,8 @@ final class ChatAssistant {
                     case "select":select(data.getInt("index"));break;
                     case "signOut":stage="Sign out";signOut();break;
                     case "models":discover();break;
+                    case "textModels":discoverText();break;
+                    case "extend":result=extend(data);break;
                     case "analyze":result=analyze(data);break;
                     default:return;
                 }

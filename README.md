@@ -1,6 +1,38 @@
-# Optimal 1.2.2
+# Optimal 1.3.0
 
 Optimal turns a drawing into a request for a woven sample. The default project is a 70 × 460 cm cotton wrap. The editor and six-step guide run on the phone. All size, yarn and draft choices remain provisional until a mill reviews them.
+
+## Agent workshop
+
+Tap **Connect agent**, choose **Continue with ChatGPT**, approve in the browser and return. Sign in separately on each device and in each app. Use a compatible ChatGPT plan and choose one of the models returned for that account. A request uses your plan limits and may consume credits.
+
+Describe a change in the text box. Android voice typing works there too. **Design with ChatGPT** sends the request, a description of the app's capabilities, and the definition currently being revised or previewed. Saved control values, live metrics and other app records stay on the phone. An edited definition can include personal text you put in its labels. The response must pass a local schema check. Preview the snippet, then install it. Preview inputs are for testing and reset on installation. Action buttons run only after installation and a tap.
+
+You can also select an offline example or paste a definition under **Edit snippet JSON**. Change a snippet with **Edit**, review a new version and save it. Matching input keys retain their values. Leave a preview without saving to discard it.
+
+**My snippets** applies changes in order. Move a snippet down to win a conflict, turn it off to reveal earlier settings, or reset the entire set. **Undo** exchanges the current set with its last saved snapshot, including saved values. It does not reverse actions you already took in the host app.
+
+**Export all** saves a private UTF-8 JSON file with the order, definitions, enabled flags and local control values, including notes and lists. The file is unencrypted. It omits login credentials and other app data. On the second phone install the same app, choose **Import**, select the file and inspect the list before **Replace all**. A bundle can contain up to 150 snippets and 1.45 MB. Other apps' bundles are rejected. Use the app's separate data backup for your underlying records and projects.
+
+The Android shell contains the interpreter and defines the available actions and settings. A model can design pixel art, add controls, calculate with live measurements and local input values, show conditional content, combine stored values in formulas, and call defined actions. New permissions, native capabilities and changes to the interpreter require an Android update.
+
+An offline example that works in every app follows.
+
+```json
+{
+  "title": "Weekly goal",
+  "place": "home",
+  "blocks": [
+    {"type":"number","key":"weeklyTarget","label":"Goal","start":7},
+    {"type":"stepper","key":"weeklyCount","label":"Completed","start":0},
+    {"type":"meter","label":"This week","expr":"weeklyCount","max":["max",1,"weeklyTarget"]},
+    {"type":"text","text":"All done!","when":[">=","weeklyCount","weeklyTarget"]},
+    {"type":"button","label":"Start another week","set":{"weeklyCount":0}}
+  ]
+}
+```
+
+On Design, try **Sample budget**. Change the number of wraps and the price per square meter. The estimate adapts to the current project dimensions. **Color trials** changes your yarn preview when you tap an installed palette. Use the editor undo arrow to reverse design changes. The existing photo assistant is separate and shares a crop only on request.
 
 ## Hello World
 
@@ -53,7 +85,7 @@ Imports are flattened to editable regions. Keep the original art separately. The
 
 ## Build and test
 
-Use JDK 17+, Android SDK platform and build tools 35 or newer, Node.js 18+, Python 3 and zip. From the optimal directory run the following commands.
+Use JDK 17+, Android SDK platform and build tools 35 or newer, Node.js 18+, Python 3 and zip. From the repository root run the following commands.
 
 ```sh
 for test in engine project trace pack adacad sample yard ee photo letter assist; do node tests/$test.cjs; done
@@ -61,6 +93,8 @@ bash tests/export-buffer.sh
 bash build.sh
 ```
 
-A local build uses a local signing identity and cannot replace a build signed by the distribution service. The private build workflow runs the mobile browser test with Playwright and Chrome. The emulator smoke test is opt-in after the first release using the commit tag [emulator]. It runs synthetic offline protocol tests, checks the recipient clipboard, traces a pencil sketch, creates a pocket ZIP and stops at the Android chooser. Browser checks include the clipboard contents, email and ZIP fields for custom art, and simulated AI settings. The isolated auth-device.sh test builds a disposable emulator-only package with synthetic responses. It exercises a 19-second background interval, real loopback callback, signature checks, model selection, simulated image suggestions and a full process restart. The published APK contains no fixture or test account. Actual account access and physical cameras require a separate device check. The publisher signs the release independently.
+A local build uses a local signing identity and cannot replace a build signed by the distribution service. The Android build workflow runs the mobile browser test with Playwright and Chrome. Use the commit tag [emulator] to include Android emulator tests. It runs synthetic offline protocol tests, checks the recipient clipboard, traces a pencil sketch, creates a pocket ZIP and stops at the Android chooser. Browser checks include the clipboard contents, email and ZIP fields for custom art, and simulated AI settings. The isolated auth-device.sh test builds a disposable emulator-only package with synthetic responses. It exercises a 19-second background interval, real loopback callback, signature checks, model selection, simulated image suggestions and a full process restart. The published APK contains no fixture or test account. Actual account access and physical cameras require a separate device check. The publisher signs the release independently.
 
 To release, use the optimal-release artifact of a successful build. Copy only the sealed optimal.cms and release.json into .github/optimal/ on the website repository's deploy/optimal branch. Verify the matching version, package, signer and download hashes reported there. Keep the editable source and test artifacts in this private repository.
+
+With playwright-core installed and CHROME_PATH set to a Chromium executable, run `node tests/workshop.cjs` to test proposal, revision, data isolation, a second browser profile, import and undo. The test uses a simulated account.

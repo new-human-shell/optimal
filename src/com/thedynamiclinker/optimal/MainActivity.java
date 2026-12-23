@@ -229,7 +229,7 @@ public final class MainActivity extends Activity {
     @Override public void onBackPressed() { handleBack(); }
 
     private void handleBack() {
-        web.evaluateJavascript("Boolean(typeof window.loomBack==='function' && window.loomBack())",
+        web.evaluateJavascript("Boolean((window.Workshop && window.Workshop.back()) || typeof window.loomBack==='function' && window.loomBack())",
                 value -> {
                     if (!"true".equals(value) && !moveTaskToBack(true)) finish();
                 });

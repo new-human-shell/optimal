@@ -1,8 +1,6 @@
 name: Verify posted Optimal release
 on:
-  push:
-    branches: [apps/optimal]
-    paths: [".github/optimal-receipt.json", ".github/workflows/verify-optimal.yml"]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -14,7 +12,7 @@ jobs:
         with:
           sparse-checkout: |
             .github
-            optimal/assets
+            assets
           persist-credentials: false
       - name: Check the Android list and download both copies
         run: |
@@ -30,7 +28,7 @@ jobs:
               def handle_starttag(self, tag, attrs):
                   if tag=='a':
                       self.links.append(dict(attrs).get('href',''))
-          receipt=json.loads(pathlib.Path('.github/optimal-receipt.json').read_text())
+          receipt=json.loads(pathlib.Path('release/published.json').read_text())
           def get(url):
               req=urllib.request.Request(url,headers={'Cache-Control':'no-cache','User-Agent':'Optimal release check'})
               return urllib.request.urlopen(req,timeout=20).read()
@@ -49,10 +47,10 @@ jobs:
               assert found==[home+'yhwh/android/optimal.apk'] and 'noindex' in data and 'Optimal' in data
               assert all(any(h.endswith('/'+app+'.apk') for h in links) for app in ['weboard','yhwh-mobile','yhwh-cloud','nostalgia'])
               apk=get(found[0])
-              assert hashlib.sha256(apk).hexdigest()==receipt['sha']
+              assert hashlib.sha256(apk).hexdigest()==receipt['sha256']
               with zipfile.ZipFile(io.BytesIO(apk)) as signed:
                   assert signed.testzip() is None
-                  local=pathlib.Path('optimal/assets')
+                  local=pathlib.Path('assets')
                   for item in local.iterdir():
                       if item.is_file():
                           assert signed.read('assets/'+item.name)==item.read_bytes(),item.name
@@ -60,10 +58,11 @@ jobs:
               print(host,'verified live release',len(apk),'bytes', flush=True)
               pathlib.Path('optimal.apk').write_bytes(apk)
           PY
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging optimal.apk | grep -F "package: name='com.thedynamiclinker.optimal' versionCode='$(jq -r .code .github/optimal-receipt.json)' versionName='$(jq -r .version .github/optimal-receipt.json)'"
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs optimal.apk | grep -F "$(jq -r .signer .github/optimal-receipt.json)"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging optimal.apk | grep -F "package: name='com.thedynamiclinker.optimal' versionCode='$(jq -r .code release/published.json)'"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs optimal.apk | grep -F "$(jq -r .signer release/published.json)"
       - uses: actions/upload-artifact@v4
         with:
           name: verified-optimal
           path: optimal.apk
           retention-days: 2
+

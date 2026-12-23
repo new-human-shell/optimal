@@ -109,7 +109,15 @@ final class SignInFixture {
         }
         check(events&&endpoint.equals(API+"/responses"));
         JSONObject req=new JSONObject(body);
-        check("fixture-image".equals(req.getString("model"))&&body.contains("data:image"));
+        check("fixture-image".equals(req.getString("model")));
+        if(!body.contains("data:image")){
+            check(req.getBoolean("stream")&&!req.getBoolean("store"));
+            check(req.getJSONArray("input").getJSONObject(0).getString("content").contains("Show two meters"));
+            JSONObject block=new JSONObject().put("type","stepper").put("key","meters").put("label","Meters").put("start",2);
+            JSONObject snippet=new JSONObject().put("title","Length").put("place","home").put("blocks",new JSONArray().put(block));
+            Log.i(TAG,"extension-ok");
+            return snippet.toString();
+        }
         JSONObject result=new JSONObject().put("name","Fixture Plum").put("note","Check the flower.")
             .put("crop",new JSONArray("[0,0,1,1]")).put("mode","ink").put("colors",3)
             .put("faint",28).put("solid",132).put("layout","motif")

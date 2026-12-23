@@ -69,19 +69,24 @@ cat > assets/fixture.js <<'JS'
     document.body.append(box);
   }
   try{
+    const stored=!!localStorage.getItem('fixtureApplied');
+    if(!stored){
+      stage='workshop login';
+      (await find('#loom-agent')).click();
+      (await find('#ws-login')).click();
+      const ask=await find('#ws-ask');
+      ask.value='Show two meters in a counter';
+      ask.dispatchEvent(new Event('input'));
+      (await find('#ws-send')).click();
+      stage='workshop install';
+      (await find('#ws-install')).click();
+      (await find('.ws-step button:last-child')).click();
+    }
+    if((await find('.ws-step output')).textContent!=='3')throw Error('counter persistence');
     (await find('#panel [data-act="hello"]')).click();
     (await find('[data-guide="study"]')).click();
     (await find('.aiPane summary')).click();
     stage='connection';
-    // Wait for the native status result before choosing a sign-in action.
-    const stored=!!localStorage.getItem('fixtureApplied');
-    if(!stored){
-      for(let n=0;n<90;n++){
-        if(ready('[data-ai="analyze"]'))break;
-        if(ready('[data-ai="login"]')){$('[data-ai="login"]').click();break}
-        await sleep(200);
-      }
-    }
     const analyze=await find('[data-ai="analyze"]');
     stage='analysis';
     const dismiss=ready('[data-ai="dismiss"]');if(dismiss)dismiss.click();
@@ -155,6 +160,7 @@ try:
     until('identity-issued')
     launch()
     until('initial-session')
+    until('extension-ok')
     until('analyze-ok')
     result()
     adb('shell','am','force-stop',app)
@@ -162,7 +168,7 @@ try:
     until('reopened-session')
     result()
     if markers().count('settings-open')!=1:sys.exit('Unexpected second sign-in')
-    print('Android fixture passed: background approval, nonce and PKCE, model list, photo analysis, restart and saved connection.')
+    print('Android fixture passed: background approval, nonce and PKCE, model list, installed counter, photo analysis, restart and saved connection.')
 finally:
     adb('shell','rm','-f',path)
 PY

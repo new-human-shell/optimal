@@ -24,6 +24,18 @@ button.icon{padding:7px;min-width:39px;min-height:40px}
 #brand img{width:39px;height:39px;border-radius:13px}
 #brand span{font:600 23px/25px Georgia,serif;letter-spacing:-.6px;min-width:0}
 #doc{font:500 11px/17px system-ui,sans-serif;letter-spacing:0;color:var(--muted);display:block;max-width:100%;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+#loom-agent{position:relative;isolation:isolate;min-height:40px;padding:4px 9px;gap:6px;border-radius:0;color:#fffefa;font:700 11px/1.1 var(--mono);text-align:left}
+#loom-agent::before{content:'';position:absolute;inset:2px 0;background:#12645b;z-index:-1;
+  border:2px solid #172f40;box-shadow:inset 2px 2px #4b9684,inset -2px -3px #0b493f;
+  clip-path:polygon(0 4px,2px 4px,2px 2px,4px 2px,4px 0,calc(100% - 4px) 0,calc(100% - 4px) 2px,calc(100% - 2px) 2px,calc(100% - 2px) 4px,100% 4px,100% calc(100% - 4px),calc(100% - 2px) calc(100% - 4px),calc(100% - 2px) calc(100% - 2px),calc(100% - 4px) calc(100% - 2px),calc(100% - 4px) 100%,4px 100%,4px calc(100% - 2px),2px calc(100% - 2px),2px calc(100% - 4px),0 calc(100% - 4px))}
+#loom-agent svg{width:24px;height:24px}#loom-agent:active{transform:translateY(1px)}
+@media(max-width:460px){#loom-agent{padding:4px 7px;gap:4px}#loom-agent span{width:7ch}}
+@media(max-width:414px){
+ header{padding-inline:6px;gap:0}#brand{gap:6px}
+ #loom-agent{padding-inline:6px;gap:2px}#loom-agent svg{width:21px;height:21px}
+}
+@media(max-width:395px){header button.icon{min-width:34px;padding:5px}}
+@media(max-width:359px){#loom-agent span{display:none}#loom-agent{width:40px}#loom-agent svg{width:24px;height:24px}}
 nav{flex:none;justify-content:space-evenly;border-top:1px solid var(--line);padding:3px 5px 5px}
 nav button{flex-direction:column;gap:2px;flex:1;min-width:0;min-height:50px;padding:5px 2px;border-radius:13px;color:var(--muted);font-weight:540;font-size:11px}
 nav button svg{width:21px;height:21px}

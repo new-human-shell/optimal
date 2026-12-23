@@ -1,10 +1,4 @@
-"""On deploy/optimal, bootstrap once, then commit only the two files from prepare.
-
-    python3 .github/scripts/optimal.py prepare unsigned.apk transport.der 2
-
-Use the public transport certificate printed by the first run. Keep the APK
-signing identity in the independent preview signing store across all releases.
-"""
+"""Seal the unsigned APK with the release service public transport certificate."""
 import base64
 import hashlib
 import json

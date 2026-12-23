@@ -59,7 +59,35 @@ public final class PlanProtocolTest {
         rejects(SecurityException.class, () -> PlanProtocol.claims(id, "test-app", "session", keys, 200));
         rejects(SecurityException.class, () -> PlanProtocol.claims(id, "other", "session", keys, 150));
         rejects(SecurityException.class, () -> PlanProtocol.claims(id, "test-app", "other", keys, 150));
+        rejects(SecurityException.class, () -> PlanProtocol.claims(id, "test-app", null, keys, 150));
         rejects(SecurityException.class, () -> PlanProtocol.claims(id, "test-app", "session", new JSONArray(), 150));
+        body.remove("nonce");
+        String renewal = encode(header) + "." + encode(body);
+        signer.initSign(pair.getPrivate());
+        signer.update(PlanProtocol.bytes(renewal));
+        String replacement = renewal + "." + PlanProtocol.url64(signer.sign());
+        PlanProtocol.refreshClaims(replacement,"test-app","example",keys,150);
+        rejects(SecurityException.class, () -> PlanProtocol.refreshClaims(replacement,"test-app","someone-else",keys,150));
+        rejects(SecurityException.class, () -> PlanProtocol.refreshClaims(replacement,"different-app","example",keys,150));
+        rejects(SecurityException.class, () -> PlanProtocol.claims(replacement,"test-app","session",keys,150));
+    }
+
+    private static void permissions() throws Exception {
+        JSONObject reply=new JSONObject().put("scope","openid profile").put("id_token","signed-fixture");
+        JSONObject identity=PlanProtocol.credentials(reply,null,100);
+        expect(identity.has("id_token")&&!identity.has("access")&&!PlanProtocol.granted(identity.getString("scope")),"identity only");
+        reply.put("scope",PlanProtocol.SCOPE);
+        rejects(PlanProtocol.Notice.class,()->PlanProtocol.credentials(reply,null,100));
+        reply.put("token_type","Bearer").put("expires_in",1000).put("access_token","fixture");
+        rejects(PlanProtocol.Notice.class,()->PlanProtocol.credentials(reply,null,100));
+        reply.put("refresh_token","renewed");
+        reply.remove("id_token");
+        reply.remove("scope");
+        JSONObject rotated=PlanProtocol.credentials(reply,PlanProtocol.SCOPE,105);
+        expect(rotated.getLong("expires")==1105 && PlanProtocol.granted(rotated.getString("scope")) &&
+                "renewed".equals(rotated.getString("refresh_token")),"rotate credentials and retain unchanged grants");
+        reply.put("scope","openid");
+        expect(!PlanProtocol.granted(PlanProtocol.credentials(reply,PlanProtocol.SCOPE,105).getString("scope")),"respect reduced grant");
     }
 
     private static void image() throws Exception {
@@ -112,10 +140,20 @@ public final class PlanProtocolTest {
             .put(new JSONObject().put("visibility","list").put("slug","vision").put("input_modalities",new JSONArray().put("image")));
         JSONArray shown=PlanProtocol.catalog(new JSONObject().put("models",items).toString());
         expect(shown.length()==1 && "vision".equals(shown.getJSONObject(0).getString("slug")),"visible image model");
+        JSONArray textModels=PlanProtocol.catalog(new JSONObject().put("models",items).toString(),false);
+        expect(textModels.length()==1 && "text".equals(textModels.getJSONObject(0).getString("slug")),"visible text model");
+        JSONObject tool=new JSONObject(PlanProtocol.toolRequest(textModels.getJSONObject(0).getString("slug"),
+                new JSONObject().put("instructions","Use this schema").put("input","Add a counter").put("private","discarded")));
+        JSONObject input=tool.getJSONArray("input").getJSONObject(0);
+        expect(tool.getBoolean("stream")&&!tool.getBoolean("store")&&"text".equals(tool.getString("model"))&&
+            "Use this schema".equals(tool.getString("instructions"))&&"user".equals(input.getString("role"))&&
+            "Add a counter".equals(input.getString("content"))&&!tool.toString().contains("discarded"),"tool request");
+        rejects(PlanProtocol.Notice.class,()-> PlanProtocol.toolRequest("text",new JSONObject().put("instructions","schema").put("input","")));
         JSONArray standard=PlanProtocol.catalog(new JSONObject().put("data",new JSONArray().put(new JSONObject().put("id","gpt-fixture"))).toString());
         expect("gpt-fixture".equals(standard.getJSONObject(0).getString("slug")),"alternate model list");
         rejects(PlanProtocol.Notice.class,()->PlanProtocol.catalog("{}"));
         identity();
+        permissions();
         image();
         responses();
         System.out.println("Optimal offline protocol tests passed");

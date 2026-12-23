@@ -25,6 +25,16 @@ line=(t,n,b)=>'<div class="line"><div class="desc">'+esc(t)+hint(esc(n))+'</div>
 const nav=document.querySelector('nav');nav.innerHTML=tabs.map(t=>btn(t,icon(t)+t)).join('');
 let p,plan,tab='Design',mode='art',back=false,tool='Pen',ink=2,size=13,manual=false,undo=[],redo=[],stroke,saveTimer,msgTimer,draftDirty=false,sheetExit=null;
 const surface=new Fabric.Surface($('view'),pointer);
+// Keep extensions separate from the saved textile. Route their design edits
+// through the same validation, history and autosave as the hand controls.
+const extensions=LoomAgent.install({
+  current:()=>({p,plan}),
+  edit:(patch,view)=>{
+   apply({...p,...patch});
+   if(view){back=false;manual=false;if(tab==='Draw')changeTab('Weave',view);else{mode=view;updateMode()}}
+  },
+  act, changeTab, message
+});
 function message(s){$('toast').textContent=String(s);$('toast').hidden=false;clearTimeout(msgTimer);msgTimer=setTimeout(()=>$('toast').hidden=true,3700)}
 function fail(e){console.error(e);message(e.message||String(e))}
 window.addEventListener('error',e=>message(e.message||'Could not complete that action.'));
@@ -103,8 +113,9 @@ function updateMode(){
  $('backface').textContent=back?'Back':'Front';$('backface').classList.toggle('on',back);
  $('tile').classList.toggle('on',!!surface.showGrid);readout()
 }
-function changeTab(t,m){
+function changeTab(t,m,side=back){
  tab=t;manual=false;
+ back=side;
  mode=m||(t==='Draw'||t==='Design'?'art':t==='Inspect'?'cloth':t==='Export'?'art':'cloth');
  if(t!=='Inspect'&&t!=='Draw')surface.home();
  if(t==='Draw')tool='Pen';
@@ -114,6 +125,7 @@ function refresh(reset=false){
  const scroll=panel.scrollTop;
  nav.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.act===tab));
  panel.innerHTML=({Design:designPanel,Draw:drawPanel,Weave:weavePanel,Inspect:inspectPanel,Export:exportPanel})[tab]();
+ extensions.mount(panel,tab);
  panel.scrollTop=reset?0:scroll;updateMode()
 }
 $('modes').onclick=e=>{
@@ -456,7 +468,7 @@ function goToThread(){
  },'Go')
 }
 function menu(){
- modal('Optimal',kicker('Local studio · v1.2.2')+btn('hello','Hello World · Photo to woven wrap →','hello')+
+ modal('Optimal',kicker('Local studio · v1.3.0')+btn('hello','Hello World · Photo to woven wrap →','hello')+
   line('Factories','Choose contacts and copy their emails',btn('factories','Browse mills'))+
   line('Open file','Artwork, weave or saved project',btn('open','Browse'))+
   line('Save editable copy','Keep pattern, setup and manual changes',btn('download:optimal','Save'))+
