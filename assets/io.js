@@ -3,14 +3,14 @@ const IO=(()=>{
  const string=s=>new TextEncoder().encode(s);
  const png=c=>new Promise((res,rej)=>c.toBlob(b=>b?b.arrayBuffer().then(buf=>res(new Uint8Array(buf))).catch(rej):rej(Error('Could not render PNG.')),'image/png'));
  function slug(p){return p.name.trim().replace(/[^\p{L}\p{N}_.-]+/gu,'-').slice(0,50).replace(/^[.-]+|[.-]+$/g,'')||'Optimal'}
- function output(name,mime,bytes,share=false){
+ function output(name,mime,bytes,share=false,quote=null){
    if(window.Native){
      if(!Native.begin(name,mime,share?'share':'save'))throw Error('Finish the open file request and try again.');
      try{
        const n=96*1024;
        for(let i=0;i<bytes.length;i+=n)
          if(!Native.append(Project.to64(bytes.subarray(i,i+n))))throw Error('Could not write this file. Check storage space or try a smaller repeat.');
-       if(!Native.finish())throw Error('Could not complete the file.');
+       if(!(quote ? Native.finishQuote(quote.to,quote.subject,quote.message) : Native.finish()))throw Error('Could not complete the file.');
      }catch(e){Native.cancel();throw e}
    }else{
      let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([bytes],{type:mime}));
@@ -18,7 +18,7 @@ const IO=(()=>{
    }
  }
  const formats={
-   optimal:['.optimal','application/octet-stream'],tif:['-repeat.tif','image/tiff'],zones:['-zones.tif','image/tiff'],bmp:['-lift.bmp','image/bmp'],
+   ada:['.ada','application/octet-stream'],yard:['-Morris-1yd.png','image/png'],optimal:['.optimal','application/octet-stream'],tif:['-repeat.tif','image/tiff'],zones:['-zones.tif','image/tiff'],bmp:['-lift.bmp','image/bmp'],
    svg:['-repeat.svg','image/svg+xml'],png:['-repeat.png','image/png'],cloth:['-cloth.png','image/png'],zip:['-mill.zip','application/zip']
  };
  async function save(type,p,plan,share=false){
@@ -26,6 +26,8 @@ const IO=(()=>{
    const {art,nx,ny,mmW,mmH}=p;
    const repeat=()=>png(Fabric.map(art)),cloth=()=>png(Fabric.preview(p,plan));
    switch(type){
+     case 'ada':data=string(AdaCad.make(p,plan));break;
+     case 'yard':data=Yard.make(p);break;
      case 'optimal':data=Project.encode(p);break;
      case 'bmp':data=plan.bytes;break;
      case 'tif':data=Engine.indexed(art,art.palette,mmW,mmH);break;
@@ -77,5 +79,5 @@ const IO=(()=>{
    try{return {image:await picture(file),name}}
    catch(e){throw Error('Use a photo, PNG, JPEG, WebP, SVG, an indexed TIFF, a 1-bit weave BMP or a saved .optimal project.')}
  }
- return {save,open,picture,draft,setDraft,ice,output};
+ return {save,open,picture,draft,setDraft,ice,output,png};
 })();

@@ -129,10 +129,11 @@ $('fit').onclick=()=>{surface.showGrid=false;surface.home();updateMode()};
 $('out').onclick=()=>surface.magnify(surface.zoom/2);
 $('in').onclick=()=>surface.magnify(surface.zoom*2);
 $('tile').onclick=()=>{surface.showGrid=!surface.showGrid;surface.home(surface.showGrid?.5:1);updateMode()};
-window.loomBack=()=>{if(!mask.hidden){hide();return true}if(tab!=='Design'){changeTab('Design');return true}flush();return false};
+let guideBack=null;
+window.loomBack=()=>{if(guideBack)return guideBack();if(!mask.hidden){hide();return true}if(tab!=='Design'){changeTab('Design');return true}flush();return false};
 window.addEventListener('loom-export',e=>{if(e.detail.status==='saved')message('Saved '+e.detail.name);if(e.detail.status==='error')message('Export failed. Try another folder.')});
 function designPanel(){
- return kicker(esc(p.product)+' · '+p.width+' × '+p.length+' cm')+
+ return btn('hello','<span><b>Hello World</b> · Weave a baby wrap</span><span aria-hidden="true">→</span>','hello')+kicker(esc(p.product)+' · '+p.width+' × '+p.length+' cm')+
   row('<h1>'+esc(p.name)+'</h1>',btn('details','Details','link'))+
   hint(p.art.palette.length+' regions · '+p.mmW+' × '+p.mmH+' mm repeat · '+fmt(p.nx*p.ny)+' crossings')+
   spread(btn('open',icon('open')+' Open image','primary'),btn('layout',icon('tile')+' Layout'))+
@@ -191,8 +192,9 @@ function inspectPanel(){
  (n?btn('clearEdits','Clear manual lifts','full'):'')+btn('spec','Set repeat and float limit','full')
 }
 function exportPanel(){
- const rows=[['optimal','Optimal project','Reopen all regions, weaves and manual edits'],['tif','Indexed TIFF','Full artwork with one index per region'],['zones','Thread TIFF','One region per thread crossing'],['bmp','Weave BMP','1 bit per crossing, black lifts warp'],['svg','SVG outlines','Vector regions for design editing'],['png','Artwork PNG','Flat repeat for approval'],['cloth','Cloth PNG','Front simulation at the target aspect ratio']];
+ const rows=[...(AdaCad.supported(plan)?[['ada','AdaCAD project','Edit the full Jacquard lift plan in AdaCAD']]:[]),['optimal','Optimal project','Reopen all regions, weaves and manual edits'],['tif','Indexed TIFF','Full artwork with one index per region'],['zones','Thread TIFF','One region per thread crossing'],['bmp','Weave BMP','1 bit per crossing, black lifts warp'],['svg','SVG outlines','Vector regions for design editing'],['png','Artwork PNG','Flat repeat for approval'],['cloth','Cloth PNG','Front simulation at the target aspect ratio'],['yard','WOVNS Morris PNG','1 yard · artwork proof only, uploaded colors remap']];
  return row(title('Mill package'),btn('details','Edit brief','link'))+
+ btn('hello','Hello World · Request a sample of Ice Plum →','hello')+
  hint('Single-layer Jacquard · '+esc(p.product)+' · '+p.width+' × '+p.length+' cm. Includes an English / 中文 sample brief, weave files and previews.')+
  quality()+spread(btn('download:zip','Save ZIP','primary'),btn('share:zip',icon('share')+' Share ZIP','deep'))+
  hint('For quotation and sample review. The mill must confirm yarns, harness, selvedges and controller format. No infant use until the finished product has been evaluated and tested.')+
@@ -417,7 +419,7 @@ function renderLayout(src=null){
 
 function download(type,share=false,reviewed=false){
  if(!p)return;
- if(!reviewed&&['zip','bmp'].includes(type)&&checks().length){
+ if(!reviewed&&['zip','bmp','ada'].includes(type)&&checks().length){
    confirmDo('Review the weave',checks().join(' ')+' Continue only to share a draft for technical review.',()=>download(type,share,true));return
  }
  busy(type==='zip'?'Packing the mill files…':'Preparing file…',()=>IO.save(type,p,plan,share))
@@ -441,7 +443,7 @@ function goToThread(){
  },'Go')
 }
 function menu(){
- modal('Optimal',kicker('Local studio · v1.0')+
+ modal('Optimal',kicker('Local studio · v1.1')+btn('hello','Hello World · Weave a baby wrap →','hello')+
   line('Open file','Artwork, weave or saved project',btn('open','Browse'))+
   line('Save editable copy','Keep pattern, setup and manual changes',btn('download:optimal','Save'))+
   line('Start fresh','Create an empty design',btn('new','New'))+
@@ -471,6 +473,8 @@ function act(key){
   case 'ice':hide();busy('Restoring Ice Plum…',async()=>loadProject(await IO.ice()));break;
   case 'new':startBlank();break;
   case 'help':help();break;
+  case 'hello':busy('Preparing the Ice Plum example…',()=>Guide.start({modal,hide,busy,fail,message,loadProject,btn,esc,
+    onExit:fn=>{sheetExit=fn},setBack:fn=>{guideBack=fn}}));break;
   case 'spec':spec();break;
   case 'yarn':yarn();break;
   case 'details':details();break;

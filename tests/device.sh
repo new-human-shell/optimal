@@ -19,8 +19,8 @@ path = f"/data/local/tmp/optimal-{os.getpid()}.xml"
 def adb(*args):
     return subprocess.check_output(["adb", *args], stderr=subprocess.DEVNULL, timeout=15)
 
-def wait_for(stage, before=None):
-    deadline = time.monotonic() + 55
+def wait_for(phrase, tap=False):
+    deadline = time.monotonic() + 42
     while time.monotonic() < deadline:
         time.sleep(1)
         try:
@@ -28,31 +28,42 @@ def wait_for(stage, before=None):
             tree = ET.fromstring(adb("exec-out", "cat", path))
         except (ET.ParseError, subprocess.SubprocessError):
             continue
-        for web in tree.iter("node"):
-            if web.get("package") != app or web.get("class") != "android.webkit.WebView":
+        for n in tree.iter("node"):
+            if n.get("package") != app:
                 continue
-            rows = [(" ".join(n.get(k, "") for k in ("text", "content-desc")).lower(),
-                     n.get("bounds", "")) for n in web.iter("node")]
-            labels = {label for label, _ in rows}
-            if before is not None:
-                if any(re.search(r"\b(ends?|floats?)\b", s) for s in labels - before):
-                    return
+            label = " ".join(n.get(k, "") for k in ("text","content-desc")).lower()
+            if phrase not in label:
                 continue
-            text = " ".join(labels)
-            if "optimal" not in text or "ice plum" not in text or "opening ice plum" in text:
+            if not tap:
+                return
+            bounds = n.get("bounds","")
+            if not bounds:
                 continue
-            for label, bounds in rows:
-                if re.search(r"\binspect\b", label) and bounds:
-                    x, y, r, b = map(int, re.findall(r"-?\d+", bounds))
-                    if r > x and b > y:
-                        adb("shell", "input", "tap", str((x+r)//2), str((y+b)//2))
-                        return labels
-    sys.exit(f"Optimal timed out waiting for {stage} in the WebView.")
+            x, y, r, b = map(int, re.findall(r"-?\d+", bounds))
+            if r>x and b>y:
+                adb("shell","input","tap",str((x+r)//2),str((y+b)//2))
+                return
+    sys.exit("Timed out in Optimal waiting for " + phrase)
 
 try:
-    before = wait_for("Ice Plum and the Inspect control")
-    wait_for("End or Float after tapping Inspect", before)
-    print("Optimal opened Ice Plum and displayed Inspect controls.")
+    wait_for("ice plum")
+    wait_for("hello world", True)
+    for button in ("explore the art", "choose weave", "pocket weave"):
+        wait_for(button, True)
+    wait_for("two layers that trade places")
+    for button in ("check threads", "get mill files", "review email with zip"):
+        wait_for(button, True)
+    wait_for("ice-plum-pocket.zip")
+    wait_for("choose email app", True)
+    # Stop at the Android chooser. Never select a destination.
+    for i in range(50):
+        time.sleep(1)
+        view = adb("shell", "dumpsys","activity","activities")
+        if b'ChooserActivity' in view or b'android.intent.action.CHOOSER' in view:
+            break
+    else:
+        sys.exit("Android chooser did not open")
+    print("Optimal opened the pocket example, created the ZIP and reached the Android chooser.")
 finally:
     adb("shell", "rm", "-f", path)
 PY

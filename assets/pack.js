@@ -3,6 +3,7 @@
 (function () {
   'use strict';
   const E = typeof module !== 'undefined' && module.exports ? require('./engine.js') : window.Engine;
+  const Cad = typeof module !== 'undefined' && module.exports ? require('./adacad.js') : window.AdaCad;
   const encoder = new TextEncoder(), MAX_BYTES = 84000000;
   const tooLarge = 'The quotation package is too large. Reduce image resolution or export the files separately.';
   const table = new Uint32Array(256);
@@ -124,7 +125,7 @@
       endsPerCm: info.endsPerCm, picksPerCm: info.picksPerCm,
       art: {w: art.w, h: art.h, palette: art.palette, indexed: 'repeat.tif', png: 'repeat.png',
         vector: hasSVG ? 'repeat.svg' : null},
-      files: {sheet: 'mill-sheet.html', preview: 'preview.png', map: 'zones.tif', finalLifts: 'lift.bmp'},
+      files: {sheet: 'mill-sheet.html', preview: 'preview.png', map: 'zones.tif', finalLifts: 'lift.bmp', cad: info.cad ? 'draft.ada' : null},
       conventions: {
         orientation: 'Front face. End 1 left, pick 1 bottom. Black = 1 = warp up. White = 0 = weft up.',
         bindings: 'Tile from the lower left. Bits start with bottom row, left to right, then upward.',
@@ -200,7 +201,7 @@
       .split,figcaption{flex-wrap:wrap}td,th{padding:1.7mm .7mm}
     }`;
 
-  function sheet(p, m, hasSVG) {
+  function sheet(p, m, hasSVG, hasCAD=false) {
     const info = details(p, m), n = m.nx * m.ny;
     const heading = text => `<header><span class="brand">OPTIMAL</span><span>${text}</span>
       <span class="tag">QUOTE ONLY · 仅供询价</span></header><h1>${show(p.name)}</h1>`;
@@ -283,6 +284,7 @@
   ${warnings}
   <h2>Files and checks <span class="zh">交付文件与核对事项</span></h2>
   <div class="guide">
+    ${hasCAD ? '<p><b>draft.ada</b> · Editable AdaCAD Jacquard draft including hand edits. 可编辑的提花组织图，含手工改点。</p>' : ''}
     <p><b>lift.bmp</b> · Final draft at native resolution. Keep one bit per crossing. 最终纹版草图，每交叉点一位，请勿缩放。
     <br><small>${num(m.lifted)} / ${num(n)} warp lifts 经浮点 (${pct(m.lifted / n)}) &nbsp; · &nbsp; ${info.changes} manual edits 手工改点</small></p>
     <p><b>zones.tif + bindings/</b> · Thread-grid indices and base weaves, before manual edits. Use a common lower-left origin. 经、纬网格分区及改点前的基础组织，起点统一在左下角。</p>
@@ -307,10 +309,14 @@
     try { vector = E.svg(art, palette, mmW, mmH); }
     catch (error) { if (!/Too many contours/.test(error.message)) throw error; }
     const hasSVG = vector.length > 0 && estimate + vector.length < MAX_BYTES;
+    // Keep the ordinary export usable with very large drafts even when the
+    // optional CAD project would push the archive past its memory budget.
+    const room = MAX_BYTES - estimate - (hasSVG ? vector.length : 0);
+    info.cad = Cad.supported(m) && room > m.up.length * 2 + 5500000;
     const json = JSON.stringify(specs(p, m, info, hasSVG),
       (key, value) => value === Infinity ? 'unbound' : value, 2);
     const entries = [
-      ['mill-sheet.html', sheet(p, m, hasSVG)],
+      ['mill-sheet.html', sheet(p, m, hasSVG, info.cad)],
       ['specs.json', json],
       ['preview.png', previewPNG],
       ['repeat.png', repeatPNG],
@@ -319,6 +325,7 @@
         tiffHeader + m.zone.length],
       ['lift.bmp', m.bytes]
     ];
+    if (info.cad) entries.push(['draft.ada', Cad.make(p,m)]);
     if (hasSVG) entries.push(['repeat.svg', vector]);
     for (const b of info.bindings) {
       const n = b.size, up = new Uint8Array(n * n);

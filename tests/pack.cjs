@@ -78,6 +78,9 @@ function checkFiles(p, m) {
   assert.equal(spec.endsPerCm, m.nx * 10 / p.mmW);
   assert.equal(spec.picksPerCm, m.ny * 10 / p.mmH);
   assert.equal(spec.lifted, m.lifted);
+  assert.equal(spec.files.cad, 'draft.ada');
+  const draft = JSON.parse(files.get(spec.files.cad)).draft_nodes[0].compressed_draft;
+  assert.deepEqual(Uint8Array.from(draft.compressed_drawdown), m.up);
   assert.deepEqual(spec.counts, m.counts);
   assert.deepEqual(spec.overrides, p.overrides);
   assert.deepEqual(spec.art.palette, p.art.palette);
@@ -117,7 +120,7 @@ const p = Project.newProject(E.tiff(fs.readFileSync(path.join(ref, 'LD-W01-Ice-P
 const fixture = checkFiles(p, Project.compile(p));
 assert.ok(fs.readFileSync(path.join(ref, 'LD-W01-Trial-1200x960.bmp')).equals(fixture.files.get('lift.bmp')));
 assert.deepEqual(fixture.spec.warnings, []);
-assert.equal(fixture.files.size, 11);
+assert.equal(fixture.files.size, 12);
 assert.equal(fixture.spec.longestFloat, 4);
 assert.equal(fixture.spec.art.vector, 'repeat.svg');
 console.log('PASS  Python ZIP CRC and XML checks, all 1,152,000 LD-W01 lifts from bindings and zones');

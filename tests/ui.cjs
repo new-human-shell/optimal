@@ -103,6 +103,7 @@ async function run() {
     assert.equal(await page.locator('#doc').textContent(), name);
     assert.match(await page.locator('#counter').textContent(), /2400 × 2400/);
     await shot('study');
+    await require('./lesson.cjs')({page,build,shot,tap,wait});
     assert.equal(errors.size, 0, 'Application errors during the mobile test');
     console.log('PASS  Mobile editor, manual lifts, history, project reload, mill ZIP and line study');
   } finally {

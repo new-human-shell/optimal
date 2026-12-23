@@ -179,7 +179,7 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private void present(ExportBuffer.Item item) {
+    private void present(ExportBuffer.Item item, String address, String subject, String message) {
         if (isFinishing() || isDestroyed()) {
             item.file.delete();
             return;
@@ -195,6 +195,11 @@ public final class MainActivity extends Activity {
                 Intent send = new Intent(Intent.ACTION_SEND).setType(item.mime)
                         .putExtra(Intent.EXTRA_STREAM, uri)
                         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                if (message != null) {
+                    if (!address.isEmpty()) send.putExtra(Intent.EXTRA_EMAIL, new String[]{address});
+                    send.putExtra(Intent.EXTRA_SUBJECT, subject);
+                    send.putExtra(Intent.EXTRA_TEXT, message);
+                }
                 send.setClipData(ClipData.newRawUri(item.name, uri));
                 startActivity(Intent.createChooser(send, "Share " + item.name));
                 complete(item, "shared");
@@ -261,10 +266,41 @@ public final class MainActivity extends Activity {
         }
 
         @JavascriptInterface public synchronized boolean finish() {
+            return finishExport("", "", null);
+        }
+
+        // Explicit user gesture opens a chooser. Only that app can request
+        // the file. There is no mail transport or network permission here.
+        @JavascriptInterface public synchronized boolean finishQuote(String address, String subject, String message) {
+            if (address == null || subject == null || message == null
+                    || address.length() > 254 || subject.length() > 256 || message.length() > 6000
+                    || (!address.isEmpty() && !android.util.Patterns.EMAIL_ADDRESS.matcher(address).matches())
+                    || subject.indexOf('\n') >= 0 || subject.indexOf('\r') >= 0) return false;
+            return finishExport(address, subject, message);
+        }
+
+        @JavascriptInterface public void reference(String key) {
+            final String url;
+            switch (key) {
+                case "wrap": url = "https://en.lennylamb.com/baby-sling-wholesale"; break;
+                case "ee": url = "https://www.ee-exclusives.com/faq/"; break;
+                case "wovns": url = "https://www.wovns.com/newdesign"; break;
+                case "specs": url = "https://www.wovns.com/specs"; break;
+                case "ada": url = "https://adacad.org/"; break;
+                default: return;
+            }
+            runOnUiThread(() -> {
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE));
+                } catch (RuntimeException e) { notifyUser("Open " + url + " in your browser."); }
+            });
+        }
+
+        private boolean finishExport(String address, String subject, String message) {
             ExportBuffer.Item item = stream.finish();
             if (item == null) return false;
             exporting = true;
-            runOnUiThread(() -> present(item));
+            runOnUiThread(() -> present(item, address, subject, message));
             return true;
         }
 

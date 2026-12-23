@@ -1,0 +1,42 @@
+.hello{width:100%;border:0;justify-content:space-between;min-height:42px;padding:10px 13px;
+  margin:0 0 12px;color:#fff7e5;background:var(--ink);text-align:left;font-size:13px;letter-spacing:.1px}
+.hello span:first-child{font-weight:450}
+.hello b{font-weight:720;color:#f8da8b}
+.hello span:last-child{font-size:18px;line-height:1}
+.guide{height:min(94%,860px);overflow:hidden}
+.guide #sheettitle{font-family:Georgia,serif;font-size:22px;font-weight:500}
+.guide #sheethead{border-bottom:1px solid var(--line);padding-top:8px;background:var(--cream)}
+.guide #body{padding-top:15px;padding-bottom:21px;overflow-wrap:anywhere}
+.guide #actions>*{min-width:0}
+.guide #actions>button+button{flex:2.2}
+.journey{display:flex;gap:6px;color:#65727a;margin:0 0 17px;font:11px/1.3 system-ui,sans-serif;text-align:center}
+.journey span{flex:1;min-width:0;padding-top:6px;border-top:4px solid #dddcd5;white-space:nowrap}
+.journey .here{color:var(--green);border-color:var(--green);font-weight:700}
+.journey .past{color:#39665b;border-color:#90b3a5}
+.guide h1{font-size:clamp(24px,6.8vw,32px);line-height:1.14}
+.guide p,.guide .notice{font-size:13.5px;line-height:1.5;margin:5px 0 10px}
+.guide p b{color:var(--ink)}
+.guide .intro{font-size:14px;margin:7px 0 14px}
+.guide h3{font-size:15px;line-height:1.35}
+.guide section{margin:14px 0 8px}
+.guide .full{min-height:43px;font-size:14px}
+.guide .notice{margin:12px 0;padding:11px 13px}
+.guide .choices{display:flex;padding:4px;gap:4px;background:#efeee7;border-radius:12px;margin:10px 0}
+.guide .choices button{padding:6px 3px;border-radius:9px;border:0;flex:1;font-size:12px;min-width:0}
+.guide .choices button:not(.on){background:none}
+.guide canvas{border-radius:11px;width:100%;height:auto}
+.guide .compare{display:grid;grid-template-columns:1fr 1.55fr;gap:8px;align-items:center}
+.guide #which{text-align:center;background:var(--cream);padding:8px;margin:9px 0;border-radius:10px;font-weight:650}
+.guide .regions,.guide .numbers{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0}
+.guide .regions>span{display:flex;align-items:center;gap:5px;font-size:12px;white-space:nowrap;padding:6px 7px;background:var(--cream);border-radius:12px}
+.guide .numbers span{background:var(--cream);border-radius:10px;flex:1;padding:10px 12px;color:var(--muted);font-size:12px}
+.guide .numbers b{display:block;font:21px Georgia,serif;color:var(--ink);margin-bottom:4px}
+.guide label{margin-top:10px}
+.guide input,.guide textarea{font-size:15px;line-height:1.45}
+.guide details{padding:14px 0}
+.guide summary{font-size:14px}
+.guide .link{padding-left:0}
+.guide #mail-body{min-height:220px}
+.guide .link.full{padding-left:10px}
+@media(max-width:349px){.guide #body{padding-left:12px;padding-right:12px}.journey{font-size:10px;gap:3px}.guide .numbers b{font-size:18px}}
+@media(max-height:480px){.guide #sheethead{padding-top:0;padding-bottom:0}.guide #actions{padding:5px 16px}}
