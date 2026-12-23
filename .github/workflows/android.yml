@@ -36,6 +36,7 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/test" --ignore-scripts --no-audit --no-fund playwright-core@1.55.0
           export NODE_PATH="$RUNNER_TEMP/test/node_modules" CHROME_PATH="$(which google-chrome)"
           node tests/workshop.cjs
+          node tests/programs.cjs
           for t in engine trace project pack adacad sample yard ee photo letter assist ui; do node "tests/$t.cjs"; done
           bash tests/export-buffer.sh
       - uses: actions/upload-artifact@v4

@@ -75,7 +75,7 @@
           '<p>Send a smaller copy of this crop to OpenAI. This uses your ChatGPT plan limits and may use credits.</p>'+
           '<button class="full primary" data-ai="analyze">Send crop for suggestions</button>'+
         '</div>'+
-        '<div class="aiRow"><button class="link" data-ai="usage">Manage usage</button>'+
+        '<div class="aiRow"><button class="link" data-ai="usage">Manage usage and credits</button>'+
         '<button class="link" data-ai="check">Check connection</button></div>'+
         '<div class="aiPreview" data-ai="preview" hidden>'+
           '<h3 data-ai="name"></h3><p data-ai="settings"></p>'+
@@ -199,7 +199,9 @@
       const options=(Array.isArray(d.models)?d.models:[]).filter(m=>m&&typeof m.slug==='string'&&m.slug&&m.slug.length<=150);
       el('model').replaceChildren(...options.map(m=>new Option(m.display||m.slug,m.slug)));
       if(options.some(m=>m.slug===current))el('model').value=current;
-      controls();details(d);status(d.message||(d.type==='cancel'?'Canceled.':''));
+      controls();details(d);status(reason.includes('subscription_sharing_usage_limit_exceeded')?
+        'ChatGPT reached a plan or app limit. In Manage usage, allow apps to use credits and set Optimal to 100% under App limits. Check your balance and automatic purchases before retrying.':
+        d.message||(d.type==='cancel'?'Canceled.':''));
       if(d.message||!connected){
         el('usage').classList.toggle('primary',/limits|429/.test(reason));clear();
         if(d.message&&pane.open)el('connection').scrollIntoView({block:'nearest'});
