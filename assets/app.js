@@ -33,7 +33,7 @@ const extensions=LoomAgent.install({
    apply({...p,...patch});
    if(view){back=false;manual=false;if(tab==='Draw')changeTab('Weave',view);else{mode=view;updateMode()}}
   },
-  act, changeTab, message
+  act, changeTab, message, review:sample=>walkthrough(null,false,false,sample)
 });
 function message(s){$('toast').textContent=String(s);$('toast').hidden=false;clearTimeout(msgTimer);msgTimer=setTimeout(()=>$('toast').hidden=true,3700)}
 function fail(e){console.error(e);message(e.message||String(e))}
@@ -110,8 +110,8 @@ function updateMode(){
  surface.pan=!(tab==='Draw'&&tool!=='Move');surface.cross=tab==='Inspect'&&!manual;
  surface.set(p,plan,mode,back);
  document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('on',b.dataset.mode===mode));
- $('backface').textContent=back?'Back':'Front';$('backface').classList.toggle('on',back);
- $('tile').classList.toggle('on',!!surface.showGrid);readout()
+ LoomControls.clear();$('backface').textContent=back?'Back':'Front';$('backface').classList.toggle('on',back);
+ $('tile').classList.toggle('on',!!surface.showGrid);readout();LoomControls.render()
 }
 function changeTab(t,m,side=back){
  tab=t;manual=false;
@@ -125,8 +125,8 @@ function refresh(reset=false){
  const scroll=panel.scrollTop;
  nav.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.act===tab));
  panel.innerHTML=({Design:designPanel,Draw:drawPanel,Weave:weavePanel,Inspect:inspectPanel,Export:exportPanel})[tab]();
- extensions.mount(panel,tab);
- panel.scrollTop=reset?0:scroll;updateMode()
+ updateMode();extensions.mount(panel,tab);
+ panel.scrollTop=reset?0:scroll
 }
 $('modes').onclick=e=>{
  const m=e.target.closest('button')?.dataset.mode;if(!m||!p)return;
@@ -142,11 +142,11 @@ $('out').onclick=()=>surface.magnify(surface.zoom/2);
 $('in').onclick=()=>surface.magnify(surface.zoom*2);
 $('tile').onclick=()=>{surface.showGrid=!surface.showGrid;surface.home(surface.showGrid?.5:1);updateMode()};
 let guideBack=null;
-function walkthrough(file=null,camera=false,directory=false){
+function walkthrough(file=null,camera=false,directory=false,sample=null){
  return busy(file?'Opening your picture…':'Opening Hello World…',()=>Guide.start({
    project:p,modal,hide,busy,fail,message,loadProject,btn,esc,
    onExit:fn=>{sheetExit=fn},setBack:fn=>{guideBack=fn}
- },file,camera,directory))
+ },file,camera,directory,sample))
 }
 for(const id of ['camera','pick'])$(id).onchange=e=>{
  const f=e.target.files[0];e.target.value='';if(f)walkthrough(f,id==='camera')
@@ -468,7 +468,7 @@ function goToThread(){
  },'Go')
 }
 function menu(){
- modal('Optimal',kicker('Local studio · v1.3.0')+btn('hello','Hello World · Photo to woven wrap →','hello')+
+ modal('Optimal',kicker('Local studio · v1.4.0')+btn('hello','Hello World · Photo to woven wrap →','hello')+
   line('Factories','Choose contacts and copy their emails',btn('factories','Browse mills'))+
   line('Open file','Artwork, weave or saved project',btn('open','Browse'))+
   line('Save editable copy','Keep pattern, setup and manual changes',btn('download:optimal','Save'))+

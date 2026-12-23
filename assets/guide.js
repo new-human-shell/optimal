@@ -52,7 +52,7 @@ const Guide=(()=>{
    return c;
  }
 
- async function start(api,file,camera,directory=false){
+ async function start(api,file,camera,directory=false,sample=null){
    let previous=directory?null:"start";
 
    const esc=api.esc,body=$('body'),paper=body.closest('article'),foot=$('actions');
@@ -391,7 +391,11 @@ const Guide=(()=>{
      active=false;cleanup();paper.classList.remove('guide');paper.removeEventListener('click',click);
      paper.removeEventListener('change',change);api.setBack(null);
    });
-   if(incoming)use(incoming,camera);else show(directory?'factories':'start');
+   if(sample){
+     source=api.project;preferences.name=source.name;d=sample;
+     if(d.p.pocket)lastPocket=d.pocketRegions;
+     show('weave');
+   }else if(incoming)use(incoming,camera);else show(directory?'factories':'start');
 
  }
  return {start};

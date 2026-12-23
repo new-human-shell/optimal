@@ -31,7 +31,7 @@ const LoomAgent=(()=>{
       ]}}
   ];
 
-  function install({current,edit,act,changeTab,message}){
+  function install({current,edit,act,changeTab,message,review}){
     function read(){
       const {p,plan}=current();
       if(!p)return {};
@@ -74,10 +74,41 @@ const LoomAgent=(()=>{
         bindings[region-1]={...preset};edit({bindings},'cloth');
       }}
     };
+    examples.push(
+      {ask:'Make a 35 × 180 cm scarf with a 175 mm repeat, pine and peach yarns, a mirrored motif and twill in region 1.',
+        tool:{title:'Pine scarf',changes:[
+          {op:'brief',product:'Scarf',width:35,length:180,gsm:160},
+          {op:'repeat',mmW:175,mmH:175,endsPerCm:32,picksPerCm:24,maxFloat:5},
+          {op:'layout',layout:'mirror'},
+          {op:'yarns',warp:'#164C42',weft:'#FFC598',warpSpec:'Pine',weftSpec:'Peach'},
+          {op:'region',region:1,color:'#164C42',weave:'3/1 twill'}]}},
+      {ask:'Build a pocket weave from this artwork and let me inspect the layers.',
+        tool:{title:'Pocket study',changes:[{op:'structure',kind:'pocket'}]}},
+      {ask:'Give the yarn button a second line, rename Draw, and give the connected agent a green two-line label.',
+        tool:{title:'My studio controls',place:'home',ui:[
+          {target:'agent',when:'connected',title:'My studio',subtitle:'Talk to agent',color:'#FFFFFF',size:16,subtitleSize:11,background:'#185F50'},
+          {target:'Draw',title:'Sketch',subtitle:'Edit',font:'serif'},
+          {target:'yarn',title:'Colors',subtitle:'Choose yarns',background:'#D9EBDF',color:'#185F50',radius:12,padding:8}
+        ],blocks:[]}}
+    );
+    function commit({source,p,sample,changed,review:show}){
+      if(current().p!==source)throw Error('Your project changed. Preview the proposal again.');
+      if(changed){
+        edit(p,'cloth');
+        const actual=current();
+        const matches=Object.keys(p).every(k=>p[k]===actual.p[k])&&actual.plan.nx===p.nx&&actual.plan.ny===p.ny&&
+          (sample.p.pocket||actual.plan.up.every((bit,i)=>bit===sample.m.up[i]));
+        if(!matches)throw Error('Editor and preview differ. Use the top Undo arrow before continuing.');
+        message('Project changes verified. Undo restores the previous version.');
+      }
+      if(show)review(sample);
+    }
     let ready=false;
     return {mount(panel,tab){
       if(!ready){
-        Workshop.setup({name:'Optimal',places,metrics,read,actions,examples});
+        Workshop.setup({name:'Optimal',places,metrics,read,actions,examples,
+          propose:t=>LoomChanges.plan(current().p,t),commit,notify:message});
+        LoomControls.setup();
         const launcher=document.getElementById('loom-agent');
         launcher.onclick=()=>Workshop.open();launcher.disabled=false;ready=true;
       }

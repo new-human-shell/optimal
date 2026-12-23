@@ -78,6 +78,7 @@ const server=http.createServer((req,res)=>{
     await b.fill('#ws-json',JSON.stringify({title:'Not supported',place:'home',blocks:[{type:'button',label:'test',action:'eval'}]}));await b.click('#ws-check');
     assert(!await b.isVisible('#ws-install'));assert.equal(await b.locator(css).count(),2);
     assert.equal(await b.evaluate(()=>document.getElementById('ws-dialog').scrollWidth>document.getElementById('ws-dialog').clientWidth+1),false);
+    if(!family){await a.click("#ws-done");await require("./loom-changes.cjs")(a)}
     assert.deepEqual(errors,[]);console.log(name+' passed: mock login, live install, interactive formulas, revision, privacy, migration, reset, undo and unsupported input');
   }finally{await browser.close()}
 })().catch(err=>{console.error(err);process.exitCode=1}).finally(()=>server.close());

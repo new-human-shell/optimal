@@ -29,12 +29,14 @@ const ops={
   '>':(a,b)=>+(a>b),'<':(a,b)=>+(a<b),'=':(a,b)=>+(a===b),'!=':(a,b)=>+(a!==b),'>=':(a,b)=>+(a>=b),'<=':(a,b)=>+(a<=b),
   and:(a,b)=>+(!!a&&!!b),or:(a,b)=>+(!!a||!!b),not:a=>+!a,if:(a,b,c)=>a?b:c
 };
-let cfg,key,items=[],undo=null,dialog,pending='',draft=null,editing='',importing=null,account=null,
+let cfg,key,items=[],undo=null,dialog,pending='',proposal=null,draft=null,editing='',importing=null,account=null,
     selected=-1,online=false,lastModel='',loadProblem='',family,loom;
 const inputs=['number','stepper','check','slider','note','list'];
 const numeric=b=>inputs.includes(b.type)&&b.type!=='note'&&b.type!=='list';
 function validate(t){
-  fields(t,'place title blocks options accent columns');
+  fields(t,loom?'place title blocks options accent columns ui':'place title blocks options accent columns');
+  if(loom&&own(t,'ui'))LoomControls.validate(t.ui);
+  if(loom&&t.place===undefined)t.place='home';
   check(string(t.title,60)&&string(t.place)&&own(cfg.places,t.place),'Use a title and a supported screen.');
   if(t.accent!=null)check(color(t.accent),'Use a #RRGGBB accent.');
   if(t.columns!=null)check([1,2].includes(t.columns));
@@ -44,7 +46,7 @@ function validate(t){
       check(own(cfg.options,k)&&conforms(v,cfg.options[k]),'Unsupported setting or value for “'+k.slice(0,36)+'”.');
   }
   if(t.blocks===undefined)t.blocks=[];
-  check(Array.isArray(t.blocks)&&t.blocks.length<=32&&(t.blocks.length||Object.keys(t.options||{}).length),'Add settings or 1–32 blocks.');
+  check(Array.isArray(t.blocks)&&t.blocks.length<=32&&(t.blocks.length||Object.keys(t.options||{}).length||t.ui?.length),'Add settings or 1–32 blocks.');
   const keys=new Set(),stateKeys=new Set(),refs=new Set(Object.keys(cfg.metrics));
   for(const b of t.blocks){
     check(object(b));
@@ -154,6 +156,7 @@ function transact(next,history=true){
   if(history)try{localStorage.setItem(key+'.undo',old)}catch{throw Error('No room to save an undo point.')}
   try{
     localStorage.setItem(key,raw);
+    check(localStorage.getItem(key)===raw,'Could not verify saved settings.');
     if(history&&cfg.apply)check(cfg.apply(merged(next))!==false,'This app could not save the new settings.');
   }catch(e){
     try{localStorage.setItem(key,old);if(cfg.apply)cfg.apply(merged(items))}catch{}
@@ -367,7 +370,9 @@ function refresh(){
       try{slot.append(card(i))}catch{slot.append(B('Review '+i.tool.title,()=>open(i.id)))}
     }
   }
+  if(loom)LoomControls.clear();
   restyle();
+  if(loom)LoomControls.render(items.flatMap(i=>i.enabled&&i.tool.ui||[]));
 }
 function instructions(){
   const actions={};
@@ -381,7 +386,8 @@ function instructions(){
     'text or heading: text (string, may interpolate numeric variables in braces like {cost}). value: label, expr, optional unit. meter: label,expr,max (formula). number,stepper,check,slider: key,label,start (numeric; check 0/1); stepper and slider may have step, slider must include min,max. note: key,label (private local text area). list: key,label (a local editable task list). pixel: label,palette (1-10 hex colors),rows (equal length strings up to 48x48, "." transparent, digits index palette from 0).',
     'button: label and either action + args object with all required literal arguments (numeric args can be expressions) OR set object mapping local numeric input keys to expressions. State updates are simultaneous. Keys unique, begin lowercase a-z, then letters/digits/underscore, <=32 chars, distinct from metrics. button cannot execute anything except the declared actions or set.',
     'An expr is a number, a numeric variable name string, or prefix JSON array, e.g. ["*",["+",1,"price"],2]. Binary operators + - * / % > < >= <= = != min max and or. Unary abs round ceil floor not. Ternary ["if", condition, then, else]. Never infix or object notation. Labels must be brief. Provide working behavior, no filler. Use same language as request.',
-    'Example for this app: '+JSON.stringify(cfg.examples[0]?.tool)
+    'Example for this app: '+JSON.stringify(cfg.examples[0]?.tool),
+    ...(loom?[LoomControls.instructions]:[])
   ].join('\n');
 }
 const $=k=>dialog.querySelector('#ws-'+k);
@@ -444,9 +450,17 @@ function receive({detail:d}){
   }else if(online&&!available.length&&['status','login','select'].includes(d.type))command('textModels');
 }
 function propose(tool){
-  const t=validate(clone(tool));
+  const project=loom&&own(tool,'changes');
+  const t=project?clone(tool):validate(clone(tool));
+  const next=project?cfg.propose(t):null;
   const preview=$('preview');preview.replaceChildren();
+  proposal=next;
+  if(project){
+    preview.append(E('div','Project edit · '+t.title,'ws-kicker'));
+    LoomChanges.preview(preview,next);
+  }else{
   preview.append(E('div','Preview · '+cfg.places[t.place],'ws-kicker'));
+  if(t.ui)LoomControls.preview(preview,t.ui);
   if(t.options){
     for(const [k,val] of Object.entries(t.options)){
       const row=E('div',null,'ws-line');row.append(E('span',k),E('strong',String(val)));
@@ -457,16 +471,17 @@ function propose(tool){
   const current=items.find(i=>i.id===editing);
   if(t.blocks.length)preview.append(card({tool:t,states:current?clone(current.states):{}},true));
   for(const b of t.blocks)if(b.action)preview.append(E('small',b.label+' → '+cfg.actions[b.action].label+' '+Object.values(b.args).join(' · '),'ws-action'));
+  }
   draft=t;importing=null;
   $('json').value=JSON.stringify(t,null,2);
-  $('install').textContent=editing?'Save changes':'Add to '+cfg.name;
+  $('install').textContent=project?(next.review?(next.changed?'Apply and review sample':'Review sample'):'Apply to project'):editing?'Save changes':'Add to '+cfg.name;
   $('proposal').hidden=false;
   $('restore').hidden=true;
   tell('');
   $('proposal').scrollIntoView({block:'nearest'});
 }
 function clearProposal(){
-  draft=null;importing=null;$('proposal').hidden=true;$('restore').hidden=true;$('preview').replaceChildren();
+  draft=null;proposal=null;importing=null;$('proposal').hidden=true;$('restore').hidden=true;$('preview').replaceChildren();
 }
 function edit(which=''){
   editing=which;clearProposal();tell('');
@@ -484,6 +499,11 @@ function changed(note){
 }
 function install(){
   if(!draft||pending==='extend')return;
+  if(proposal){
+    cfg.commit(proposal);
+    clearProposal();editing='';dialog.close();
+    return;
+  }
   const next=items.slice(),ix=next.findIndex(i=>i.id===editing);
   if(ix<0)next.push({id:id(),enabled:true,tool:draft,states:{}});
   else{
@@ -492,9 +512,11 @@ function install(){
     next[ix]={...old,enabled:true,tool:draft,states};
   }
   transact(next);
-  const place=draft.place;
+  const place=draft.place,checkUI=!!draft.ui;
   clearProposal();editing='';
-  refresh();dialog.close();
+  refresh();
+  if(loom&&checkUI)cfg.notify(LoomControls.verified()?'Controls saved and checked. Conditional changes appear when active.':'Saved, but some controls could not be verified. Check My snippets.');
+  dialog.close();
   const box=Array.from(document.querySelectorAll('[data-workshop]')).find(s=>s.dataset.workshop===place);
   if(box)box.scrollIntoView({block:'nearest'});
 }
@@ -569,6 +591,7 @@ function makeDialog(){
     '<div id="ws-restore" hidden><p id="ws-import-note"></p><div class="ws-line"><button id="ws-replace">Replace all</button><button id="ws-keep">Cancel</button></div></div></div>';
   document.body.append(dialog);
   $('name').textContent=cfg.name;
+  if(loom)$('disclosure').textContent='Ask to change this design, restyle controls or build a tool. Only your request, app capabilities and the definition being revised go to OpenAI. Your project and saved inputs stay here.';
   $('done').onclick=back;dialog.oncancel=e=>{e.preventDefault();back()};
   $('ask').oninput=controls;
   $('new').onclick=()=>edit();
@@ -584,7 +607,7 @@ function makeDialog(){
     if(!request||pending)return;
     lastModel=$('model').value;
     const input=JSON.stringify({request,revise:draft||items.find(i=>i.id===editing)?.tool||null});
-    tell('');
+    clearProposal();tell('');
     command('extend',{model:lastModel,instructions:instructions(),input});
   });
   $('check').onclick=safe(()=>propose(JSON.parse($('json').value)));
@@ -624,6 +647,7 @@ function open(which=''){
 }
 function back(){
   if(!dialog?.open)return false;
+  clearProposal();
   if(pending){window.Plan?.command('cancel','{}');pending=''}
   dialog.close();return true;
 }

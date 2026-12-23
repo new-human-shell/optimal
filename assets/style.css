@@ -108,3 +108,28 @@ main{flex-direction:row}#work{flex:1;padding:0 14px}#panel{flex:0 0 clamp(318px,
 nav{justify-content:center;gap:10px}nav button{max-width:125px}article{border-radius:18px}#mask{align-items:center}}
 @media(max-height:610px){header{padding:1px 8px}nav{padding:0}nav button{min-height:36px;flex-direction:row}nav svg{display:none}.bar{padding:3px 0}#work{flex-basis:47vh}#brand img{width:31px;height:31px}.foot{height:36px}.bar button{min-height:26px}.foot .icon{min-height:32px}}
 
+
+/* Local agent previews and custom control labels. */
+.loom-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;text-align:center}
+.loom-pair canvas{width:100%;height:clamp(88px,33vw,180px);object-fit:contain;border-radius:9px;background:#efede5}
+.loom-change{line-height:1.45;overflow-wrap:anywhere}
+.loom-change small{display:block}
+.loom-change i{display:inline-block;width:15px;height:15px;border-radius:4px;vertical-align:middle;margin-right:5px;border:1px solid #0002}
+button.loom-edited,#ws-dialog button.loom-edited{display:inline-flex;flex-direction:column;gap:2px;white-space:normal;line-height:1.2;overflow-wrap:anywhere;min-width:0}
+button.loom-edited>*{max-width:100%}
+.loom-sub{font-size:11px;font-weight:500;line-height:1.2}
+#loom-agent.loom-edited:before{display:none}
+#loom-agent.loom-edited{width:auto;max-width:36%;max-height:20vh;overflow:auto;background:#12645b;border-radius:9px;border:1px solid #112f40;min-width:68px}
+#loom-agent.loom-edited span{display:block;width:auto}
+header:has(.loom-edited) #brand span{overflow:hidden}
+header:has(.loom-edited) #brand img{flex:none}
+@media(max-width:414px){header:has(.loom-edited) #brand span{font-size:18px}#loom-agent.loom-edited{max-width:31%}}
+@media(max-width:369px){header:has(.loom-edited) #brand span{display:none}header:has(.loom-edited) #brand{min-width:40px}#loom-agent.loom-edited{flex:1;max-width:48%}}
+nav:has(.loom-edited){max-height:18vh;overflow-y:auto}
+.bar:has(.loom-edited){max-height:20vh;overflow-y:auto}
+.bar:has(.loom-edited) .switch{min-width:0}
+.bar:has(.loom-edited) .switch button{flex-shrink:1;padding-inline:5px}
+#panel .loom-edited{max-width:100%}
+#panel .row .loom-edited{max-width:58%}
+button.loom-edited .loom-sub{color:inherit}
+#loom-agent.loom-edited .loom-sub{font:500 10px/1.2 system-ui,sans-serif}

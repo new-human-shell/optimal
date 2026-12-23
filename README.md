@@ -1,4 +1,4 @@
-# Optimal 1.3.0
+# Optimal 1.4.0
 
 Optimal turns a drawing into a request for a woven sample. The default project is a 70 × 460 cm cotton wrap. The editor and six-step guide run on the phone. All size, yarn and draft choices remain provisional until a mill reviews them.
 
@@ -7,6 +7,12 @@ Optimal turns a drawing into a request for a woven sample. The default project i
 Tap **Connect agent**, choose **Continue with ChatGPT**, approve in the browser and return. Sign in separately on each device and in each app. Use a compatible ChatGPT plan and choose one of the models returned for that account. A request uses your plan limits and may consume credits.
 
 Describe a change in the text box. Android voice typing works there too. **Design with ChatGPT** sends the request, a description of the app's capabilities, and the definition currently being revised or previewed. Saved control values, live metrics and other app records stay on the phone. An edited definition can include personal text you put in its labels. The response must pass a local schema check. Preview the snippet, then install it. Preview inputs are for testing and reset on installation. Action buttons run only after installation and a tap.
+
+**Edit the current design.** Ask for a concrete change, such as “Make this a 35 × 180 cm scarf, mirror the repeat and use 3/1 twill for region 1.” Review the indexed artwork and the woven estimate, field changes, crossing counts and float warnings. **Apply to project** updates the open design as one undoable step. The app checks the result against the preview. Use the editor’s top Undo arrow to restore the previous textile. Save a project copy to retain both versions. The editor clears existing manual lifts when changing the grid or moving the artwork. The preview shows how many lifts would be cleared.
+
+Try **Pine scarf** offline on Ice Plum for a complete batch. You can set the brief, physical repeat, density or exact counts, warp and weft yarns, region colors and weave presets, custom lift matrices, individual crossings, flips, rotations, and straight, mirrored or staggered layouts. Region colors are for the artwork. The cloth view simulates the yarns. **Pocket study** builds a separate two-layer review from the edited source. Check the layer assignments in Hello World and use its mill files for double cloth. The original editor and its .optimal file retain the editable single-layer source.
+
+**Change the interface.** Try **My studio controls** or ask “When connected, label the agent Studio, with Talk to Mei on a smaller second line.” Control changes are saved with your snippets and can depend on orientation or the current account connection. Original buttons retain their actions. Add a button block for a new shortcut. The app checks the saved settings and any controls currently visible. Project operations and permanent interface edits are separate requests.
 
 You can also select an offline example or paste a definition under **Edit snippet JSON**. Change a snippet with **Edit**, review a new version and save it. Matching input keys retain their values. Leave a preview without saving to discard it.
 
