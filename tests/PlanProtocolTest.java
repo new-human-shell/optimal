@@ -119,6 +119,10 @@ public final class PlanProtocolTest {
         PlanProtocol.HttpFailure quota = rejects(PlanProtocol.HttpFailure.class, () ->
                 read("data: {\"type\":\"error\",\"code\":\"subscription_sharing_usage\"}\n\n"));
         expect(quota.code == 429, "usage limit");
+        String limit="subscription_sharing_usage_limit_exceeded";
+        String nested=new JSONObject().put("type","response.failed").put("response",
+            new JSONObject().put("error",new JSONObject().put("code",limit))).toString();
+        expect(limit.equals(PlanProtocol.errorCode(nested)),"preserve nested quota reason");
         String oversized = new String(new char[16001]).replace('\0', 'x');
         rejects(PlanProtocol.Notice.class, () -> read(second.replace("花", oversized) + done));
     }

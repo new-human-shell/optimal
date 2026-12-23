@@ -1,4 +1,4 @@
-# Optimal 1.5.0
+# Optimal 1.5.1
 
 Optimal turns a drawing into a request for a woven sample. The default project is a 70 × 460 cm cotton wrap. The editor and six-step guide run on the phone. All size, yarn and draft choices remain provisional until a mill reviews them.
 
