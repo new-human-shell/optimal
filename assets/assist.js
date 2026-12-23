@@ -55,21 +55,28 @@
     pane.className='aiPane';
     pane.innerHTML='<summary>Ask AI for help <small>Optional</small></summary>'+
       '<div data-ai="direct">'+
-        '<p>Get ideas for your crop, repeat and yarn colors. Review them before anything changes.</p>'+
+        '<p>Ask ChatGPT about your crop, repeat and yarn colors. You decide what to apply.</p>'+
+        '<div class="aiConnection" data-ai="connection">'+
+          '<strong data-ai="state"></strong>'+
+          '<p role="status" data-ai="status"></p>'+
+          '<div data-ai="diagnostic" hidden><input data-ai="code" aria-label="Connection details" readonly>'+
+          '<button class="link" data-ai="copyCode">Copy details</button></div>'+
+          '<button class="link" data-ai="cancel" hidden>Cancel</button>'+
+        '</div>'+
         '<div data-ai="accounts" hidden><label>ChatGPT account<select data-ai="account"></select></label>'+
           '<div class="aiRow"><button class="link" data-ai="add">Add account</button><button class="link" data-ai="signOut">Sign out</button></div></div>'+
-        '<div data-ai="connect"><p>Sign in with an eligible ChatGPT plan. Return to Optimal after you approve access in the browser. Suggestions count toward your plan limits and may use credits.</p>'+
+        '<div data-ai="connect"><p data-ai="instructions"></p>'+
           '<button class="full deep" data-ai="login">Continue with ChatGPT</button></div>'+
         '<div data-ai="connected" hidden>'+
+          '<button class="full deep" data-ai="reconnect" hidden>Reconnect ChatGPT</button>'+
           '<div class="aiIntro" data-ai="intro" hidden><span><strong>You’re using your ChatGPT plan</strong><br>Review limits and credits under Manage usage.</span><button data-ai="dismiss" class="link">Got it</button></div>'+
           '<label data-ai="modelLabel">Model<select data-ai="model"></select></label>'+
           '<button data-ai="models" class="full">Reload models</button>'+
           '<p>Send a smaller copy of this crop to OpenAI. This uses your ChatGPT plan limits and may use credits.</p>'+
           '<button class="full primary" data-ai="analyze">Send crop for suggestions</button>'+
         '</div>'+
-        '<button class="link" data-ai="usage">Manage usage</button>'+
-        '<button class="link" data-ai="cancel" hidden>Cancel</button>'+
-        '<p role="status" data-ai="status"></p>'+
+        '<div class="aiRow"><button class="link" data-ai="usage">Manage usage</button>'+
+        '<button class="link" data-ai="check">Check connection</button></div>'+
         '<div class="aiPreview" data-ai="preview" hidden>'+
           '<h3 data-ai="name"></h3><p data-ai="settings"></p>'+
           '<canvas aria-label="Suggested crop" data-ai="crop"></canvas>'+
@@ -90,7 +97,8 @@
     const el=k=>pane.querySelector('[data-ai="'+k+'"]');
     const status=s=>{el('status').textContent=s};
     const bridge=window.Plan;
-    let active=true,pending='',selected=-1,connected=false,shot=null,suggestion=null;
+    let active=true,pending='',selected=-1,connected=false,signedIn=false,unfinished=false,
+        reconnect=false,modelError=false,shot=null,suggestion=null;
     el('direct').hidden=!bridge;
     el('prompt').value=prompt;
     if(!window.Native){
@@ -108,21 +116,40 @@
       }
       el('usage').classList.toggle('primary',false);
       el('cancel').hidden=!['analyze','login','models'].includes(pending);
-      el('signOut').hidden=!connected;
-      el('connect').hidden=connected;
-      el('connected').hidden=!connected;
+      const login=pending==='login',needConsent=signedIn&&!connected;
+      el('state').textContent=login?'Connecting to ChatGPT…':pending==='status'?'Checking connection…':
+        connected?(reconnect?'ChatGPT needs a new sign-in':'ChatGPT connected'):
+        needConsent?'Signed in · plan access off':unfinished?'Sign-in unfinished':'ChatGPT is optional';
+      el('connection').classList.toggle('aiReady',connected&&!reconnect&&!login);
+      el('signOut').hidden=!signedIn;
+      el('connect').hidden=connected||login;
+      el('connected').hidden=!connected||login;
+      el('instructions').textContent=needConsent?'Allow Optimal to use your plan for suggestions. Review the permissions in your browser.':
+        unfinished?'Your previous attempt stopped before you could finish. Retry with this saved account.':
+        'Approve access in your browser, then come back here. Suggestions use your eligible plan or credits.';
+      el('login').textContent=needConsent?'Enable plan access':unfinished?'Retry sign-in':'Continue with ChatGPT';
+      el('check').hidden=!!pending;
+      el('reconnect').hidden=!reconnect;
       el('intro').hidden=dismissed||!connected;
-      el('modelLabel').hidden=!el('model').length;
-      el('models').hidden=!!el('model').length||pending==='models';
-      el('analyze').disabled=!!pending||!el('model').value;
+      el('modelLabel').hidden=reconnect||!el('model').length;
+      el('models').hidden=reconnect||!!el('model').length&&!modelError||pending==='models';
+      el('analyze').disabled=!!pending||reconnect||!el('model').value;
+    }
+    function details(d){
+      const detail=[d?.stage,d?.reason].filter(t=>typeof t==='string'&&t.trim()).join(' · ').slice(0,200);
+      el('diagnostic').hidden=!detail;
+      el('code').value=detail;
+      el('copyCode').textContent='Copy details';
     }
     function request(op,payload={}){
       if(!active||!bridge||pending&&op!=='cancel')return;
+      if(op==='usage'){try{bridge.command('usage','{}')}catch{status('Open Usage in ChatGPT settings.')}return}
       if(op==='cancel'||op==='signOut'||op==='select'||op==='login')clear();
-      status(({models:'Loading models…',login:'Finish sign-in in your browser.',analyze:'Checking your crop…',cancel:'Canceled.'})[op]||'');
-      // The browser settings intent and local cancellation need no reply.
-      pending=['usage','cancel'].includes(op)?'':op;
+      details();
+      status(({models:'Loading models…',login:'Finish sign-in in your browser. Return to Optimal after approval.',analyze:'Checking your crop…',cancel:'Canceled.'})[op]||'');
+      pending=op==='cancel'?'':op;
       controls();
+      if(op==='login')el('connection').scrollIntoView({block:'nearest'});
       try{bridge.command(op,JSON.stringify(payload))}
       catch{pending='';clear();controls();status('ChatGPT is unavailable. Continue by hand or use another app.')}
     }
@@ -142,23 +169,42 @@
     }
     function receive({detail:d}){
       if(!active||!d||typeof d.type!=='string')return;
+      if(d.type==='progress'){
+        if(pending==='login'&&d.message)status(d.message);
+        return;
+      }
+      if(d.type==='usage'){
+        if(!pending&&d.message){details(d);status(d.message)}
+        return;
+      }
       // Late results after Cancel or leaving the page cannot change the draft.
-      if(d.type!==pending&&!['usage','cancel'].includes(d.type))return;
+      if(d.type!==pending&&d.type!=='cancel')return;
       if(pending&&d.type!==pending)return;
       pending='';
       const accounts=Array.isArray(d.accounts)?d.accounts:[];
       selected=Number.isInteger(d.selected)?d.selected:-1;
       connected=accounts[selected]?.connected===true;
+      signedIn=connected||accounts[selected]?.signedIn===true;
+      unfinished=!signedIn&&accounts[selected]?.pending===true;
+      if(['status','select','login','signOut'].includes(d.type)){reconnect=false;modelError=false}
+      const reason=[d.reason,d.message].join(' ');
+      if(connected&&/\b401\b|sign in again|invalid_grant|renewing|unauthorized|token_expired|reconnect/i.test(reason))reconnect=true;
+      if(d.type==='models')modelError=!!d.message;
       el('accounts').hidden=!accounts.length;
-      el('account').replaceChildren(...accounts.map((a,i)=>new Option((i+1)+' · '+(a.email||'Account')+(a.connected?'':' · disconnected'),String(i))));
+      el('account').replaceChildren(...accounts.map((a,i)=>new Option((i+1)+' · '+(a.email||'Account')+
+        (a.connected?'':a.signedIn?' · plan off':a.pending?' · unfinished':' · signed out'),String(i))));
       el('account').value=String(selected);
       if(selected<0&&accounts.length)el('account').insertBefore(new Option('Choose a saved account','-1',true,true),el('account').firstChild).disabled=true;
       const current=el('model').value;
       const options=(Array.isArray(d.models)?d.models:[]).filter(m=>m&&typeof m.slug==='string'&&m.slug&&m.slug.length<=150);
       el('model').replaceChildren(...options.map(m=>new Option(m.display||m.slug,m.slug)));
       if(options.some(m=>m.slug===current))el('model').value=current;
-      controls();status(d.message||(d.type==='cancel'?'Canceled.':''));
-      if(d.message||!connected){el('usage').classList.toggle('primary',/limits/.test(d.message||''));clear();return}
+      controls();details(d);status(d.message||(d.type==='cancel'?'Canceled.':''));
+      if(d.message||!connected){
+        el('usage').classList.toggle('primary',/limits|429/.test(reason));clear();
+        if(d.message&&pane.open)el('connection').scrollIntoView({block:'nearest'});
+        return;
+      }
       if(d.type==='analyze'&&shot){
         try{suggestion=parse(d.result);preview(suggestion)}
         catch(err){clear();status(err.message)}
@@ -168,8 +214,13 @@
         request('models');
       }
     }
+    function resume(){
+      // Native replays the result after a browser round-trip. Do not queue
+      // status behind a pending login or repeat a request that sends an image.
+      if(active&&pane.open&&pending==='login')el('connection').scrollIntoView({block:'nearest'});
+    }
     pane.addEventListener('toggle',()=>{
-      if(pane.open&&connected&&!pending)request('models');
+      if(pane.open&&connected&&!pending&&!reconnect&&!modelError)request('models');
     });
     el('account').onchange=()=>el('account').value!=='-1'&&request('select',{index:Number(el('account').value)});
     el('model').onchange=clear;
@@ -179,7 +230,17 @@
       const op=b.dataset.ai;
       try{
         switch(op){
-          case 'login':case 'add':return request('login',{index:op==='add'?-1:selected});
+          case 'login':return request('login',signedIn&&!connected?{index:selected,consent:true}:{index:selected});
+          case 'reconnect':return request('login',{index:selected});
+          case 'add':return request('login',{index:-1});
+          case 'check':return request('status');
+          case 'copyCode':{
+            const field=el('code');field.focus();field.select();
+            let copied=false;
+            try{copied=document.execCommand('copy')}catch{}
+            if(!copied)try{await navigator.clipboard.writeText(field.value);copied=true}catch{}
+            b.textContent=copied?'Copied':'Tap Copy on the selected text';return;
+          }
           case 'models':case 'signOut':case 'usage':case 'cancel':return request(op);
           case 'dismiss':
             dismissed=true;el('intro').hidden=true;
@@ -222,11 +283,13 @@
     });
     container.appendChild(pane);
     window.addEventListener('plan-result',receive);
+    window.addEventListener('plan-resume',resume);
     if(bridge)request('status');
     return ()=>{
       if(!active)return;
       active=false;
       window.removeEventListener('plan-result',receive);
+      window.removeEventListener('plan-resume',resume);
       if(['models','analyze','login'].includes(pending))try{bridge.command('cancel','{}')}catch{}
       clear();pane.remove();
     };

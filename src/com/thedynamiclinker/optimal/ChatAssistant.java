@@ -2,6 +2,9 @@ package com.thedynamiclinker.optimal;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
 import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.SystemClock;
@@ -27,19 +30,54 @@ import static com.thedynamiclinker.optimal.PlanProtocol.*;
 /** Optional single-device plan access. Only public account labels, models and
  * suggestions cross the local WebView bridge. All token changes run serially. */
 final class ChatAssistant {
-    private final Activity activity;
-    private final WebView web;
+    // Keep the pending callback and account executor independent of a single
+    // Activity. Android may recreate the screen while the browser is in front.
+    private static ChatAssistant instance;
+    private final Context app;
+    private final Handler main=new Handler(Looper.getMainLooper());
+    private volatile Activity activity;
+    private WebView web;
+    private boolean resumed;
+    private String pendingResult;
+    private int pendingTicket;
+    private String stage;
+    private volatile boolean signingIn;
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private final AtomicInteger version=new AtomicInteger();
     private final PlanProtocol net=new PlanProtocol();
     private volatile ServerSocket receiver;
-    private volatile boolean closed;
     private JSONObject db;
     private JSONArray models=new JSONArray();
     private static final String KEY="Optimal-Plan-1";
     private static final String DYNAMIC="dynamic_agent_client";
     private static final String REVOKE=ISSUER+"/api/accounts/oauth/revoke";
-    ChatAssistant(Activity a,WebView w){ activity=a; web=w; }
+    private ChatAssistant(Context context){app=context;}
+    static ChatAssistant attach(Activity a,WebView w){
+        if(instance==null)instance=new ChatAssistant(a.getApplicationContext());
+        instance.activity=a;instance.web=w;instance.resumed=false;
+        return instance;
+    }
+    void onPause(Activity owner){if(activity==owner)resumed=false;}
+    void onResume(Activity owner){
+        if(activity!=owner)return;
+        resumed=true;
+        if(pendingResult!=null&&pendingTicket==version.get())web.evaluateJavascript(pendingResult,null);
+        pendingResult=null;
+        web.evaluateJavascript("window.dispatchEvent(new CustomEvent('plan-resume'))",null);
+    }
+    void detach(Activity owner){
+        if(activity!=owner)return;
+        activity=null;web=null;resumed=false;pendingResult=null;
+        if(!signingIn||owner.isFinishing())stop();
+    }
+    private void progress(String at,String text){
+        stage=at;
+        int ticket=version.get();
+        main.post(()->{
+            if(web!=null&&resumed&&ticket==version.get())web.evaluateJavascript(
+                "window.dispatchEvent(new CustomEvent('plan-result',{detail:{type:'progress',message:"+JSONObject.quote(text)+"}}))",null);
+        });
+    }
     private long now(){return System.currentTimeMillis()/1000;}
     private String random(){
         byte[] b=new byte[32]; new SecureRandom().nextBytes(b); return url64(b);
@@ -55,7 +93,7 @@ final class ChatAssistant {
             .setKeySize(256).build());
         return gen.generateKey();
     }
-    private SharedPreferences prefs(){return activity.getSharedPreferences("optimal.plan",0);}
+    private SharedPreferences prefs(){return app.getSharedPreferences("optimal.plan",0);}
     private void load()throws Exception{
         if(db!=null)return;
         String saved=prefs().getString("accounts",null);
@@ -80,19 +118,26 @@ final class ChatAssistant {
         return p;
     }
     private void open(String url)throws Exception{
-        if(closed)throw new IOException();
+        if(activity==null)throw new IOException();
         Intent browser=new Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE);
         android.os.Bundle extras=new android.os.Bundle();extras.putBinder("android.support.customtabs.extra.SESSION",null);browser.putExtras(extras);
-        activity.startActivity(browser);
+        CompletableFuture<Boolean> opened=new CompletableFuture<>();
+        main.post(()->{
+            try{
+                if(activity==null||activity.isFinishing()){opened.complete(false);return;}
+                activity.startActivity(browser);opened.complete(true);
+            }catch(RuntimeException e){opened.complete(false);}
+        });
+        if(!opened.get(8,TimeUnit.SECONDS))throw new Notice("Choose an Android browser to complete sign-in.");
     }
 
     private Uri callback(ServerSocket ss,String host,String state,int ticket)throws Exception{
-        long end=SystemClock.elapsedRealtime()+180000;
+        long end=SystemClock.elapsedRealtime()+600000;
         ss.setSoTimeout(1000);
-        while(!closed && ticket==version.get() && SystemClock.elapsedRealtime()<end){
+        while(ticket==version.get() && SystemClock.elapsedRealtime()<end){
             try(Socket s=ss.accept()){
                 s.setSoTimeout(2000);
-                InputStream in=s.getInputStream(); ByteArrayOutputStream b=new ByteArrayOutputStream();
+                InputStream in=new BufferedInputStream(s.getInputStream()); ByteArrayOutputStream b=new ByteArrayOutputStream();
                 int last=0;
                 while(b.size()<16384){
                     int v=in.read();if(v<0)break;
@@ -103,59 +148,105 @@ final class ChatAssistant {
                 String[] req=rows[0].split(" ");
                 if(req.length!=3||!"GET".equals(req[0])||!req[1].startsWith("/auth/callback?"))continue;
                 boolean good=false;
-                for(String line:rows)if(("Host: "+host).equalsIgnoreCase(line.trim()))good=true;
+                for(String line:rows)if(line.regionMatches(true,0,"host:",0,5)
+                        &&host.equalsIgnoreCase(line.substring(5).trim()))good=true;
                 if(!good)continue;
                 Uri u=Uri.parse("http://"+host+req[1]);
                 if(!state.equals(u.getQueryParameter("state")))continue;
-                for(String name:new String[]{"state","code","client_id","error"})
+                for(String name:new String[]{"state","code","client_id","error","iss"})
                     if(u.getQueryParameters(name).size()>1)throw new SecurityException();
-                String reply="Return to Optimal to finish. You can close this tab.";
-                try { s.getOutputStream().write(bytes("HTTP/1.1 200 OK\r\nContent-Type: text/plain; charset=utf-8\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nConnection: close\r\nContent-Length: "+reply.length()+"\r\n\r\n"+reply)); }
-                catch(IOException ignored){}
-                if(u.getQueryParameter("error")!=null||u.getQueryParameter("code")==null)
-                    throw new Notice("Sign-in was not completed. You can keep working offline.");
+                boolean validIssuer=u.getQueryParameter("iss")==null||ISSUER.equals(u.getQueryParameter("iss"));
+                boolean ok=validIssuer&&u.getQueryParameter("error")==null
+                        &&u.getQueryParameter("code")!=null&&!u.getQueryParameter("code").isEmpty();
+                // Static page. Never reflect query parameters, tokens, or user identity.
+                String title=ok?"Approval received":"Sign-in incomplete";
+                String page="<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
+                    +"<title>Optimal</title><style>body{background:#fffefa;color:#172f40;font:18px/1.5 system-ui;"
+                    +"max-width:28em;margin:12vh auto;padding:24px}h1{font:600 32px Georgia}a{display:block;text-align:center;"
+                    +"color:white;background:#125d54;padding:14px;border-radius:12px;text-decoration:none;font-weight:600}</style></head>"
+                    +"<body><strong>Optimal</strong><h1>"+title+"</h1><p>"
+                    +(ok?"Open Optimal to finish checking your account.":"Open Optimal to review sign-in and try again.")
+                    +"</p><a href='intent://return/#Intent;scheme=optimal-weave;package=com.thedynamiclinker.optimal;end'>Return to Optimal</a>"
+                    +"<p>If the button does not open the app, close this tab or switch back to Optimal.</p></body></html>";
+                try{
+                    s.getOutputStream().write(bytes("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n"
+                        +"Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'\r\n"
+                        +"Cache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nConnection: close\r\nContent-Length: "+bytes(page).length+"\r\n\r\n"+page));
+                }catch(IOException ignored){}
+                if(!validIssuer)throw new SecurityException();
+                if(!ok)throw new Notice("Approval was cancelled or declined. You can try again or work offline.");
                 return u;
             }catch(IOException ignored){if(ss.isClosed())break;}
         }
         throw new Notice("Sign-in expired or was cancelled. Tap Continue with ChatGPT to try again.");
     }
-    private void login(int i,int ticket)throws Exception{
+    private void login(int i,int ticket,boolean consent)throws Exception{
+        progress("Android","Preparing the browser connection…");
+        int attempt=PlanLoginService.start(app);
+        try{authorize(i,ticket,consent);}finally{PlanLoginService.end(app,attempt);}
+    }
+    private void authorize(int i,int ticket,boolean consent)throws Exception{
         JSONObject p=i<0?new JSONObject():profiles().getJSONObject(i);
         String state=random(),nonce=random(),verifier=random();
         String challenge=url64(MessageDigest.getInstance("SHA-256").digest(bytes(verifier)));
         String redirect; Uri result;
+        stage="Local return";
         try(ServerSocket ss=new ServerSocket(0,5,InetAddress.getByName("127.0.0.1"))){
             receiver=ss;
             String host="127.0.0.1:"+ss.getLocalPort();
             redirect="http://"+host+"/auth/callback";
             String url=ISSUER+"/api/accounts/authorize?"+form(
+                "prompt",consent&&i>=0?"consent":null,
                 "client_id",p.optString("client",DYNAMIC),"agent_name_hint",i<0?"Optimal":null,
                 "ext_agent_host_id",db.getString("host"),"response_type","code",
                 "redirect_uri",redirect,"scope",SCOPE,"resource",API,"state",state,"nonce",nonce,
                 "code_challenge_method","S256","code_challenge",challenge,
                 "login_hint",p.optString("email",null),"id_token_hint",p.optString("id_token",null));
             if(ticket!=version.get())return;
-            open(url);result=callback(ss,host,state,ticket);
+            stage="Browser";
+            open(url);
+            progress("Browser return","Finish sign-in in the browser, then come back to Optimal.");
+            result=callback(ss,host,state,ticket);
         } finally{receiver=null;}
+        if(ticket!=version.get())return;
+        progress("Registration","Approval received. Checking registration…");
         String issued=result.getQueryParameter("client_id");
         if(i<0){
-            if(issued==null||issued.trim().isEmpty()||issued.length()>512||issued.equals(DYNAMIC))throw new SecurityException();
-            for(int k=0;k<profiles().length();k++)
-                if(issued.equals(profiles().getJSONObject(k).optString("client")))throw new Notice("Select the saved account to reconnect it.");
-            i=profiles().length();profiles().put(p.put("client",issued));save();
+            if(issued==null||issued.trim().isEmpty()||issued.length()>512||issued.equals(DYNAMIC))
+                throw new Notice("OpenAI did not return an app registration. Try signing in again.");
+            for(int k=0;k<profiles().length();k++){
+                JSONObject existing=profiles().getJSONObject(k);
+                if(issued.equals(existing.optString("client"))){
+                    if(existing.has("sub"))throw new Notice("This account is already registered. Select it to reconnect.");
+                    i=k;p=existing;break;
+                }
+            }
+            if(i<0){
+                i=profiles().length();profiles().put(p.put("client",issued));
+            }
+            db.put("pending",i);save();
         }else if(issued!=null&&!issued.equals(p.getString("client")))throw new SecurityException();
         String client=p.getString("client");
+        progress("Code exchange","Connecting your ChatGPT account…");
         JSONObject tokens=new JSONObject(net.request(TOKEN,null,form("grant_type","authorization_code",
             "client_id",client,"code",result.getQueryParameter("code"),"code_verifier",verifier,
             "redirect_uri",redirect,"resource",API),false));
+        progress("Verification keys","Checking the OpenAI signature…");
         JSONArray keys=new JSONObject(net.request(ISSUER+"/.well-known/jwks.json",null,null,false)).getJSONArray("keys");
+        stage="Verify account";
         JSONObject identity=claims(tokens.getString("id_token"),client,nonce,keys,now());
         if(p.has("sub")&&!p.getString("sub").equals(identity.getString("sub")))throw new SecurityException();
         if(ticket!=version.get())return;
         JSONObject next=new JSONObject().put("client",client).put("sub",identity.getString("sub"))
             .put("email",identity.optString("email",null));
+        stage="Plan permissions";
         update(next,tokens);
-        profiles().put(i,next);select(i);
+        stage="Save account";
+        profiles().put(i,next);
+        db.remove("pending");select(i);
+        stage="Plan permissions";
+        if(!granted(next.optString("scope")))
+            throw new Notice("Signed in. Enable ChatGPT plan use to request suggestions.");
     }
     private void select(int i)throws Exception{
         profiles().getJSONObject(i);
@@ -163,7 +254,6 @@ final class ChatAssistant {
     }
     private void update(JSONObject p,JSONObject r)throws Exception{
         String scope=r.optString("scope",p.optString("scope",""));
-        if(!granted(scope))throw new Notice("Enable ChatGPT plan usage during sign-in to use this feature.");
         if(!"Bearer".equalsIgnoreCase(r.optString("token_type","Bearer")))throw new SecurityException();
         String access=r.getString("access_token");long expires=now()+r.getLong("expires_in");
         if(access.isEmpty()||expires<=now())throw new SecurityException();
@@ -172,15 +262,19 @@ final class ChatAssistant {
     }
     private String access()throws Exception{
         JSONObject p=current();
+        if(!granted(p.optString("scope")))throw new Notice("Enable ChatGPT plan usage before requesting suggestions.");
         if(p.optLong("expires")<now()+90){
+            String prior=stage;stage="Refresh sign-in";
             if(!p.has("refresh_token"))throw new Notice("Sign in again to request suggestions.");
             String form=form("grant_type","refresh_token","client_id",p.getString("client"),
                 "refresh_token",p.getString("refresh_token"),"resource",API);
             try{update(p,new JSONObject(net.request(TOKEN,null,form,false)));save();}
             catch(HttpFailure ex){
-                if(ex.code==400||ex.code==401){clear(p);throw new Notice("This connection has expired. Reconnect your account.");}
+                if(ex.unusableRefresh()){clear(p);throw new Notice("This connection has expired. Reconnect your account.");}
                 throw ex;
             }
+            if(!granted(p.optString("scope")))throw new Notice("Reconnect and enable ChatGPT plan use.");
+            stage=prior;
         }
         return p.getString("access");
     }
@@ -199,35 +293,49 @@ final class ChatAssistant {
         }finally{clear(p);}
     }
     private void discover()throws Exception{
-        JSONArray list=new JSONObject(net.request(API+"/models",access(),null,false)).getJSONArray("models");
+        stage="Load models";
         models=new JSONArray();
-        for(int i=0;i<list.length();i++){
-            JSONObject item=list.getJSONObject(i);
-            if(!"list".equals(item.optString("visibility")))continue;
-            JSONArray modes=item.optJSONArray("input_modalities");
-            if(modes!=null&&modes.length()>0&&!modes.toString().contains("\"image\""))continue;
-            String slug=item.getString("slug");
-            models.put(new JSONObject().put("slug",slug).put("display",item.optString("display_name",slug)));
-        }
-        if(models.length()==0)throw new Notice("No image model available for this account. Try another account or work offline.");
+        models=catalog(net.request(API+"/models",access(),null,false));
     }
     private String analyze(JSONObject data)throws Exception{
+        stage="Photo suggestions";
         String model=data.getString("model");
         for(int i=0;i<models.length();i++)if(model.equals(models.getJSONObject(i).getString("slug")))
             return net.request(API+"/responses",access(),imageRequest(model,data.getString("jpeg")),true);
         throw new Notice("Refresh your model list and choose an image model.");
     }
-    private void respond(String op,String message,String result,int ticket){
+    private int selection()throws Exception{
+        if(db==null)return -1;
+        int current=db.optInt("selected",-1);
+        if(current>=0&&profiles().optJSONObject(current)!=null)return current;
+        // Recover incomplete registrations from 1.2.1 as well as this version.
+        int pending=db.optInt("pending",-1);
+        if(pending>=0&&profiles().optJSONObject(pending)!=null)return pending;
+        for(int i=profiles().length()-1;i>=0;--i){
+            JSONObject p=profiles().getJSONObject(i);
+            if(!p.has("sub")&&p.has("client"))return i;
+        }
+        return -1;
+    }
+    private void respond(String op,String message,String reason,String result,int ticket){
         try{
             JSONArray labels=new JSONArray();
             if(db!=null)for(int i=0;i<profiles().length();i++){
                 JSONObject p=profiles().getJSONObject(i);
-                labels.put(new JSONObject().put("email",p.optString("email","Account "+(i+1))).put("connected",p.has("access")));
+                boolean verified=p.has("sub")&&p.has("access");
+                labels.put(new JSONObject().put("email",p.optString("email","Account "+(i+1)))
+                    .put("pending",!p.has("sub")).put("signedIn",verified)
+                    .put("connected",verified&&granted(p.optString("scope"))));
             }
             JSONObject packet=new JSONObject().put("type",op).put("message",message).put("result",result)
-                .put("selected",db==null?-1:db.optInt("selected",-1)).put("models",models).put("accounts",labels);
+                .put("selected",selection()).put("models",models).put("accounts",labels);
+            if(message!=null)packet.put("stage",stage).put("reason",reason);
             String js="window.dispatchEvent(new CustomEvent('plan-result',{detail:JSON.parse("+JSONObject.quote(packet.toString())+")}))";
-            web.post(()->{if(!closed&&ticket==version.get())web.evaluateJavascript(js,null);});
+            main.post(()->{
+                if(ticket!=version.get()||web==null)return;
+                if(resumed)web.evaluateJavascript(js,null);
+                else {pendingTicket=ticket;pendingResult=js;}
+            });
         }catch(Exception ignored){}
     }
     private void stop(){
@@ -235,31 +343,49 @@ final class ChatAssistant {
         if(s!=null)try{s.close();}catch(IOException ignored){}
         net.cancel();
     }
-    void close(){closed=true;stop();worker.shutdownNow();}
     @JavascriptInterface public void command(String op,String payload){
-        if(closed||op==null||payload==null||payload.length()>2250000)return;
+        if(activity==null||op==null||payload==null||payload.length()>2250000)return;
         if("cancel".equals(op)||"signOut".equals(op))stop();
         final int ticket=version.get();
         worker.execute(()->{
-            if(closed||ticket!=version.get())return;
-            String result=null,message=null;
+            if(ticket!=version.get())return;
+            String result=null,message=null,reason=null;
+            stage="Saved accounts";
             try{
                 JSONObject data=new JSONObject(payload);
                 if(!op.equals("usage")&&!op.equals("cancel"))load();
                 switch(op){
                     case "status":case "cancel":break;
-                    case "login":login(data.getInt("index"),ticket);break;
-                    case "usage":open("https://chatgpt.com/settings/usage");break;
+                    case "login":
+                        signingIn=true;
+                        try{login(data.getInt("index"),ticket,data.optBoolean("consent",false));}
+                        finally{signingIn=false;}
+                        break;
+                    case "usage":stage="Browser";open("https://chatgpt.com/settings/usage");break;
                     case "select":select(data.getInt("index"));break;
-                    case "signOut":signOut();break;
+                    case "signOut":stage="Sign out";signOut();break;
                     case "models":discover();break;
                     case "analyze":result=analyze(data);break;
                     default:return;
                 }
-            }catch(Notice ex){message=ex.getMessage();}
-            catch(SecurityException ex){message="Could not verify this ChatGPT account. Try signing in again.";}
-            catch(Exception ex){message="Couldn’t connect. Check your browser and network or continue offline.";}
-            respond(op,message,result,ticket);
+            }catch(HttpFailure ex){
+                message=ex.getMessage();
+                reason="HTTP "+ex.code+(ex.reason.isEmpty()?"":" · "+ex.reason);
+                if(stage.equals("Load models"))message="Account verified. "+message;
+            }catch(Notice ex){message=ex.getMessage();reason="Action required";}
+            catch(SecurityException ex){
+                reason="Verification failed";message="Could not verify the selected ChatGPT account. Check the date and time on this phone and try again.";
+            }catch(Exception ex){
+                if(ex instanceof java.net.SocketTimeoutException||ex instanceof TimeoutException)reason="Timed out";
+                else if(ex instanceof javax.net.ssl.SSLException)reason="TLS connection";
+                else if(ex instanceof UnknownHostException)reason="Network name lookup";
+                else if(ex instanceof org.json.JSONException)reason="Unexpected response";
+                else if(ex instanceof java.security.GeneralSecurityException)reason="Android key storage or signature";
+                else if(ex instanceof IOException)reason="Network or storage";
+                else reason="Connection interrupted";
+                message="Could not finish this step. Try again or use the connection details below.";
+            }
+            respond(op,message,reason,result,ticket);
         });
     }
 }

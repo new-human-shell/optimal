@@ -99,7 +99,7 @@ public final class MainActivity extends Activity {
             }
         });
         web.addJavascriptInterface(bridge, "Native");
-        assistant = new ChatAssistant(this, web);
+        assistant = ChatAssistant.attach(this, web);
         web.addJavascriptInterface(assistant, "Plan");
         root.addView(web, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
@@ -109,6 +109,16 @@ public final class MainActivity extends Activity {
         }
         web.loadUrl(LocalAssets.HOME);
         if (state == null) receive(getIntent());
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        if(assistant!=null)assistant.onResume(this);
+    }
+
+    @Override protected void onPause() {
+        if(assistant!=null)assistant.onPause(this);
+        super.onPause();
     }
 
     @Override protected void onNewIntent(Intent intent) {
@@ -418,7 +428,7 @@ public final class MainActivity extends Activity {
         if (fileCallback != null) fileCallback.onReceiveValue(null);
         web.removeJavascriptInterface("Native");
         web.removeJavascriptInterface("Plan");
-        assistant.close();
+        assistant.detach(this);
         if (web.getParent() instanceof ViewGroup) ((ViewGroup) web.getParent()).removeView(web);
         web.destroy();
         bridge.cancel();

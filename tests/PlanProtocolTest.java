@@ -100,6 +100,21 @@ public final class PlanProtocolTest {
         expect("name=Ice+Plum&value=%E6%A2%85+%26+%2B&blank=".equals(form), "form encoding");
         expect(PlanProtocol.granted(PlanProtocol.SCOPE), "required scope requested");
         expect(!PlanProtocol.granted("openid profile " + PlanProtocol.GRANT + ".other"), "exact scope required");
+        expect("invalid_grant".equals(PlanProtocol.errorCode(new JSONObject()
+            .put("error","invalid_grant").put("error_description","Private").toString())), "OAuth error");
+        expect("subscription_sharing_user_not_eligible".equals(PlanProtocol.errorCode(new JSONObject()
+            .put("error",new JSONObject().put("code","subscription_sharing_user_not_eligible")).toString())), "model access");
+        expect(PlanProtocol.errorCode(new JSONObject().put("error","untrusted-details").toString()).isEmpty(),"keep response private");
+        expect(!new PlanProtocol.HttpFailure(400,"invalid_request").unusableRefresh(), "preserve refresh on unrelated 400");
+        expect(new PlanProtocol.HttpFailure(400,"invalid_grant").unusableRefresh(), "terminal refresh");
+        JSONArray items=new JSONArray().put(new JSONObject().put("visibility","hidden").put("slug","hidden"))
+            .put(new JSONObject().put("visibility","list").put("slug","text").put("input_modalities",new JSONArray().put("text")))
+            .put(new JSONObject().put("visibility","list").put("slug","vision").put("input_modalities",new JSONArray().put("image")));
+        JSONArray shown=PlanProtocol.catalog(new JSONObject().put("models",items).toString());
+        expect(shown.length()==1 && "vision".equals(shown.getJSONObject(0).getString("slug")),"visible image model");
+        JSONArray standard=PlanProtocol.catalog(new JSONObject().put("data",new JSONArray().put(new JSONObject().put("id","gpt-fixture"))).toString());
+        expect("gpt-fixture".equals(standard.getJSONObject(0).getString("slug")),"alternate model list");
+        rejects(PlanProtocol.Notice.class,()->PlanProtocol.catalog("{}"));
         identity();
         image();
         responses();

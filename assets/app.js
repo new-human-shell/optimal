@@ -456,7 +456,7 @@ function goToThread(){
  },'Go')
 }
 function menu(){
- modal('Optimal',kicker('Local studio · v1.2.1')+btn('hello','Hello World · Photo to woven wrap →','hello')+
+ modal('Optimal',kicker('Local studio · v1.2.2')+btn('hello','Hello World · Photo to woven wrap →','hello')+
   line('Factories','Choose contacts and copy their emails',btn('factories','Browse mills'))+
   line('Open file','Artwork, weave or saved project',btn('open','Browse'))+
   line('Save editable copy','Keep pattern, setup and manual changes',btn('download:optimal','Save'))+

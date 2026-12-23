@@ -5,6 +5,7 @@ import org.json.JSONObject;
 import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.util.Locale;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
@@ -32,14 +33,83 @@ final class PlanProtocol {
     }
     static final class HttpFailure extends Notice {
         final int code;
-        HttpFailure(int code) {
-            super(code==401 ? "Your connection needs renewing. Sign in again." :
-                code==429 ? "Check your ChatGPT limits in Manage usage, or try again later." :
-                code==403 ? "This account may not have plan access. Check permissions in ChatGPT." :
-                code==400 ? "ChatGPT could not accept this request. Check sign-in or try another image model." :
-                "OpenAI is unavailable right now. Continue offline or try again.");
-            this.code=code;
+        final String reason;
+        HttpFailure(int code) {this(code,"");}
+        HttpFailure(int code,String reason) {
+            super(explain(code,reason));this.code=code;this.reason=reason;
         }
+        boolean unusableRefresh(){
+            return Arrays.asList("invalid_grant","invalid_refresh_token","token_expired",
+                "refresh_token_expired","refresh_token_invalidated","refresh_token_reused").contains(reason);
+        }
+        private static String explain(int code,String reason) {
+            switch(reason){
+                case "invalid_grant":return "This approval expired or was already used. Retry sign-in with this account.";
+                case "invalid_client":return "OpenAI did not recognize this registration. Try Add account to start a new registration.";
+                case "subscription_sharing_user_not_eligible":return "ChatGPT plan access is unavailable for this account or workspace. Choose a different account or continue offline.";
+                case "subscription_sharing_usage_unavailable":return "ChatGPT could not check usage. Please try again later.";
+                case "subscription_sharing_unsupported_capability":return "This model could not accept the crop. Try another image model.";
+                case "chatpass_v2_scope_not_authorized":case "chatpass_v2_invalid_authorization_context":
+                    return "This account has not authorized that operation. Check plan permissions in ChatGPT.";
+                case "invalid_scope":return "OpenAI did not approve the requested plan permissions.";
+            }
+            return code==401 ? "This connection needs renewing. Reconnect this account." :
+                code==429 ? "Check your ChatGPT limits in Manage usage, or try again later." :
+                code==403 ? "OpenAI declined access. Check plan and workspace permissions in ChatGPT." :
+                code==400 ? "OpenAI could not accept this request. See the connection step below." :
+                "OpenAI is unavailable right now. Continue offline or try again.";
+        }
+    }
+    // Never forward error bodies, arbitrary error codes, login hints or URLs to the UI.
+    static String errorCode(String body) {
+        try {
+            JSONObject o=new JSONObject(body);
+            JSONObject nested=o.optJSONObject("error");
+            String v=nested==null?o.optString("error",o.optString("code")):
+                nested.optString("code",nested.optString("type"));
+            switch(v){
+                case "invalid_grant":case "invalid_client":case "invalid_scope":
+                case "invalid_refresh_token":case "token_expired":case "refresh_token_expired":
+                case "refresh_token_invalidated":case "refresh_token_reused":
+                case "subscription_sharing_user_not_eligible":case "subscription_sharing_usage_unavailable":
+                case "subscription_sharing_unsupported_capability":case "subscription_sharing_invalid_user":
+                case "subscription_sharing_usage_limit_exceeded":case "subscription_sharing_route_not_supported":
+                case "chatpass_v2_scope_not_authorized":case "chatpass_v2_invalid_authorization_context":
+                case "access_denied":case "invalid_request":return v;
+            }
+        } catch(Exception ignored){}
+        return "";
+    }
+    static String readFailure(InputStream input){
+        if(input==null)return "";
+        try(InputStream stream=input){
+            byte[] raw=new byte[32768];int count=0,n;
+            while(count<raw.length&&(n=stream.read(raw,count,raw.length-count))>0)count+=n;
+            return errorCode(new String(raw,0,count,StandardCharsets.UTF_8));
+        }catch(Exception ignored){return "";}
+    }
+    static JSONArray catalog(String response)throws Exception{
+        JSONObject body=new JSONObject(response);
+        JSONArray list=body.optJSONArray("models");
+        boolean standard=list==null;
+        if(standard)list=body.optJSONArray("data");
+        if(list==null)throw new Notice("OpenAI returned an unfamiliar model list. Reload models or continue offline.");
+        JSONArray models=new JSONArray();
+        for(int i=0;i<list.length();i++){
+            JSONObject item=list.optJSONObject(i);
+            if(item==null||!"list".equals(item.optString("visibility",standard?"list":"")))continue;
+            JSONArray modes=item.optJSONArray("input_modalities");
+            if(modes!=null&&modes.length()>0&&!modes.toString().contains("\"image\""))continue;
+            String slug=item.optString("slug",item.optString("id",""));
+            if(slug.isEmpty()||slug.length()>150)continue;
+            if(standard&&modes==null){
+                String name=slug.toLowerCase(Locale.ROOT);
+                if(!name.startsWith("gpt-")||name.matches(".*(image|audio|transcrib|realtime|tts|search|instruct).*"))continue;
+            }
+            models.put(new JSONObject().put("slug",slug).put("display",item.optString("display_name",slug)));
+        }
+        if(models.length()==0)throw new Notice("No image model is available for this account. Try another account or continue offline.");
+        return models;
     }
     static String form(String... values) throws Exception {
         StringBuilder out = new StringBuilder();
@@ -98,6 +168,7 @@ final class PlanProtocol {
         try{
             c.setConnectTimeout(15000); c.setReadTimeout(events?90000:22000);
             c.setUseCaches(false); c.setInstanceFollowRedirects(false);
+            c.setRequestProperty("User-Agent","Optimal/1.2.2 (Android)");
             c.setRequestProperty("Accept",events?"text/event-stream":"application/json");
             if(access!=null)c.setRequestProperty("Authorization","Bearer "+access);
             if(body!=null) {
@@ -107,7 +178,8 @@ final class PlanProtocol {
                 try(OutputStream os=c.getOutputStream()){os.write(data);}
             }
             int code=c.getResponseCode();
-            if(code!=200)throw new HttpFailure(code);
+            if(code==204&&endpoint.endsWith("/revoke"))return "";
+            if(code!=200)throw new HttpFailure(code,readFailure(c.getErrorStream()));
             try(InputStream stream=c.getInputStream()){
                 if(events)return events(new BufferedReader(new InputStreamReader(stream,StandardCharsets.UTF_8)));
                 ByteArrayOutputStream buf=new ByteArrayOutputStream();byte[] part=new byte[8192];
@@ -141,7 +213,10 @@ final class PlanProtocol {
                     return text.toString();
                 }
                 if(type.equals("error")||type.equals("response.failed")||type.equals("response.incomplete")){
-                    if(value.contains("subscription_sharing_usage"))throw new HttpFailure(429);
+                    String code=errorCode(value);
+                    if(code.equals("subscription_sharing_usage_unavailable"))throw new HttpFailure(503,code);
+                    if(value.contains("subscription_sharing_usage"))throw new HttpFailure(429,code);
+                    if(!code.isEmpty())throw new HttpFailure(400,code);
                     throw new Notice("Analysis stopped. Try a model with image support or continue offline.");
                 }
             }

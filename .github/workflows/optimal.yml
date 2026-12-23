@@ -87,6 +87,7 @@ jobs:
           disable-animations: true
           script: |
             bash optimal/tests/plan.sh
+            bash optimal/tests/auth-device.sh
             bash optimal/tests/device.sh optimal/build/optimal.apk
 
 
