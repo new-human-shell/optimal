@@ -66,7 +66,15 @@ def wait_for(phrase, tap=False, retry=None):
 try:
     wait_for("ice plum")
     wait_for("hello world", True)
-    wait_for("try a pencil sketch",True,"hello world")
+    wait_for("factories",True,"hello world")
+    wait_for("select shown",True)
+    wait_for("copy for gmail",True)
+    wait_for("copied 5 addresses")
+    wait_for("add more",True)
+    wait_for("show fewer")
+    wait_for("clear all",True)
+    adb("shell","input","keyevent","4")
+    wait_for("try a pencil sketch",True)
     wait_for("make a repeat",True)
     for button in ("choose weave", "pocket weave"):
         wait_for(button, True)

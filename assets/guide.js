@@ -52,7 +52,8 @@ const Guide=(()=>{
    return c;
  }
 
- async function start(api,file,camera){
+ async function start(api,file,camera,directory=false){
+   let previous=directory?null:"start";
 
    const esc=api.esc,body=$('body'),paper=body.closest('article'),foot=$('actions');
    const incoming=file?await IO.open(file):null;
@@ -60,7 +61,7 @@ const Guide=(()=>{
    let lastPocket=null,d,flip=false,joins=false,ink=false,spot=[.35,.4],letters={},zh=false,to='contact@lennylamb.com',assist;
    let suggestion,active=true,preferences={},lastDesign='';
    const names={start:'Hello World',photo:'1 of 6 · Prepare',repeat:'2 of 6 · Repeat',weave:'3 of 6 · Weave',
-     threads:'4 of 6 · Threads',files:'5 of 6 · Mill files',mail:'6 of 6 · Email',proof:'Artwork proofs',edit:'Open in the editor'};
+     threads:'4 of 6 · Threads',files:'5 of 6 · Mill files',mail:'6 of 6 · Email',proof:'Artwork proofs',edit:'Open in the editor',factories:'Factory contacts'};
    const pages=Object.keys(names);
    const cleanup=()=>{photo?.destroy();photo=null;assist?.();assist=null};
    function remember(){
@@ -76,6 +77,9 @@ const Guide=(()=>{
      const i=pages.indexOf(page);
      $('sheettitle').textContent=names[page];
      const meter=`<div class="gbar" aria-hidden="true">${Array.from({length:6},(_,k)=>`<i class="${k<i-1?'past':k===i-1?'here':''}"></i>`).join('')}</div>`;
+     if(page==='factories'){
+       Factories.mount(body,foot,back,esc);body.scrollTop=0;return;
+     }
      const [content,forward]=views[page]();
      body.innerHTML=(i>0&&i<7?meter:'')+content;
      foot.innerHTML=button('back',page==='start'?'Close':'Back')+(forward?button('next',forward,'primary'):'');
@@ -209,7 +213,7 @@ const Guide=(()=>{
    const views={
      start:()=>[heading('From sketch to woven wrap','Start with your own picture, or follow along with a practice design.')+
        pair(button('camera','Take a photo','primary'),button('pick','Choose image','deep'))+
-       button('study','Try a pencil sketch','gw')+
+       pair(button('study','Try a pencil sketch'),button('factories','Factories'))+
        figure('A detail of your open design')+button('current','Use current design · '+esc(api.project.name),'gw')+
        `<div class="gpath"><p><strong>1 · The artist</strong> draws a motif. You can photograph a sketch or choose a digital drawing.</p>
         <p><strong>2 · The pattern designer</strong> usually cleans the drawing, joins the edges and decides which threads cross. Optimal drafts those steps. You check them on screen.</p>
@@ -247,6 +251,7 @@ const Guide=(()=>{
        more('What is a CAD file?',`<p>Computer-aided design software lets you edit the drawing or the thread plan. Open draft.ada in AdaCAD to inspect the pattern. A mill can also import the black-and-white lift chart or work from the indexed artwork.</p>`+link('ada','Open AdaCAD')),'Get mill files'],
      files:()=>[heading('One ZIP for the mill',`<span class="gname">${esc(d.tag)}.zip</span><br>${esc(source.product)} · ${friendly(source.width)} × ${friendly(source.length)} cm · ${d.p.pocket?'Pocket weave':'Single layer'}`)+
        pair(button('zip','Save mill ZIP','deep'),button('quote','Review email','primary'))+
+       button('factories','Factories · Copy addresses','gw')+
        figure('Tiled mill preview','Pattern shown across four repeats')+
        '<p>The mill needs to know the picture, the thread plan and the desired finish. Send the whole ZIP so its technician can choose the right input.</p>'+
        changes()+
@@ -262,6 +267,7 @@ const Guide=(()=>{
        const q=letters[zh]||Letter.make(d,zh);
        return [heading('Ask for a sample',`Your email app will open with <b>${esc(d.tag)}.zip</b>. Check the recipient and attachment before sending.`)+
          pair(button('english','English',zh?'':'on'),button('chinese','中文',zh?'on':''))+
+         button('factories','Factories · Copy addresses','gw')+
          input('mail-to','Mill email · change as needed',esc(to),'email','maxlength="254" autocomplete="off"')+
          `<p class="gfootnote">The suggested address is LennyLamb’s general contact. Ask whether they accept custom work, or enter your own mill.</p>`+
          input('mail-sub','Subject',esc(q.subject),'text','maxlength="250"')+
@@ -296,7 +302,8 @@ const Guide=(()=>{
    function back(){
      if(!$('busy').hidden)return true;
      remember();
-     if(page==='start')api.hide();
+     if(page==='factories'){if(previous)show(previous);else api.hide()}
+     else if(page==='start')api.hide();
      else if(page==='repeat')show(original?'photo':'start');
      else if(page==='proof')show('files');
      else if(page==='edit')show('repeat');
@@ -322,6 +329,7 @@ const Guide=(()=>{
      if(page==='repeat'&&!['tile','ink','joins','reset-ai'].includes(key))settings();
      switch(key){
        case 'pick':case 'camera':$(key).click();return;
+       case 'factories':previous=page;return show('factories');
        case 'current':return use(api.project);
        case 'study':return api.busy('Opening a drawing…',async()=>use({image:await IO.picture('line.svg'),name:'Plum study'},true));
        case 'jump':return api.busy('Drafting Ice Plum…',async()=>{use(await IO.ice());d=Sample.from(source);show('files')});
@@ -383,7 +391,7 @@ const Guide=(()=>{
      active=false;cleanup();paper.classList.remove('guide');paper.removeEventListener('click',click);
      paper.removeEventListener('change',change);api.setBack(null);
    });
-   if(incoming)use(incoming,camera);else show('start');
+   if(incoming)use(incoming,camera);else show(directory?'factories':'start');
 
  }
  return {start};

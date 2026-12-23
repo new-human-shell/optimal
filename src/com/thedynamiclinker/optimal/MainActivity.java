@@ -465,9 +465,31 @@ public final class MainActivity extends Activity {
             return finishExport(address, subject, message);
         }
 
+        @JavascriptInterface public boolean copyRecipients(String list) {
+            if (list == null || list.length() > 4096 || list.isEmpty()) return false;
+            String[] addresses = list.split(", ", -1);
+            if(addresses.length>40)return false;
+            for(String address:addresses)if(!android.util.Patterns.EMAIL_ADDRESS.matcher(address).matches())return false;
+            try {
+                android.content.ClipboardManager clipboard=getSystemService(android.content.ClipboardManager.class);
+                clipboard.setPrimaryClip(ClipData.newPlainText("Optimal factory emails",list));
+                return true;
+            } catch(RuntimeException unavailable) { return false; }
+        }
+
         @JavascriptInterface public void reference(String key) {
             final String url;
             switch (key) {
+                case "mill-matex": url = "https://matexexport.com/contact/"; break;
+                case "mill-velora": url = "https://velorafabric.com/"; break;
+                case "mill-lenny": url = "https://en.lennylamb.com/baby-sling-wholesale"; break;
+                case "mill-jacquard": url = "https://jacquardworks.com/pages/contact"; break;
+                case "mill-ee": url = "https://www.ee-exclusives.com/contact/"; break;
+                case "mill-vanamo": url = "https://wearababy.com/page/45/custom-made-vanamo"; break;
+                case "mill-qifu": url = "https://qifu2023.com/contact/"; break;
+                case "mill-joy": url = "https://www.joyandjoebaby.com/contact-us.html"; break;
+                case "mill-cedl": url = "https://en.cedlfabric.com/contact_us.html"; break;
+                case "mill-ferguson": url = "https://fergusonsirishlinen.com/pages/bespoke-services"; break;
                 case "wrap": url = "https://en.lennylamb.com/baby-sling-wholesale"; break;
                 case "ee": url = "https://www.ee-exclusives.com/faq/"; break;
                 case "wovns": url = "https://www.wovns.com/newdesign"; break;

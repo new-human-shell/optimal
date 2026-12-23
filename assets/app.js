@@ -130,11 +130,11 @@ $('out').onclick=()=>surface.magnify(surface.zoom/2);
 $('in').onclick=()=>surface.magnify(surface.zoom*2);
 $('tile').onclick=()=>{surface.showGrid=!surface.showGrid;surface.home(surface.showGrid?.5:1);updateMode()};
 let guideBack=null;
-function walkthrough(file=null,camera=false){
+function walkthrough(file=null,camera=false,directory=false){
  return busy(file?'Opening your picture…':'Opening Hello World…',()=>Guide.start({
    project:p,modal,hide,busy,fail,message,loadProject,btn,esc,
    onExit:fn=>{sheetExit=fn},setBack:fn=>{guideBack=fn}
- },file,camera))
+ },file,camera,directory))
 }
 for(const id of ['camera','pick'])$(id).onchange=e=>{
  const f=e.target.files[0];e.target.value='';if(f)walkthrough(f,id==='camera')
@@ -207,7 +207,7 @@ function inspectPanel(){
 function exportPanel(){
  const rows=[...(AdaCad.supported(plan)?[['ada','AdaCAD project','Edit the full Jacquard lift plan in AdaCAD']]:[]),['optimal','Optimal project','Reopen all regions, weaves and manual edits'],['tif','Indexed TIFF','Full artwork with one index per region'],['zones','Thread TIFF','One region per thread crossing'],['bmp','Weave BMP','1 bit per crossing, black lifts warp'],['svg','SVG outlines','Vector regions for design editing'],['png','Artwork PNG','Flat repeat for approval'],['cloth','Cloth PNG','Front simulation at the target aspect ratio'],['yard','WOVNS Morris PNG','1 yard · artwork proof only, uploaded colors remap']];
  return row(title('Mill package'),btn('details','Edit brief','link'))+
- btn('hello','Hello World · Prepare a mill email →','hello')+
+ btn('hello','Hello World · Prepare a mill email →','hello')+btn('factories','Factories · Copy addresses','full')+
  hint('Single-layer Jacquard · '+esc(p.product)+' · '+p.width+' × '+p.length+' cm. Includes an English / 中文 sample brief, weave files and previews.')+
  quality()+spread(btn('download:zip','Save ZIP','primary'),btn('share:zip',icon('share')+' Share ZIP','deep'))+
  hint('For quotation and sample review. The mill must confirm yarns, harness, selvedges and controller format. No infant use until the finished product has been evaluated and tested.')+
@@ -456,7 +456,8 @@ function goToThread(){
  },'Go')
 }
 function menu(){
- modal('Optimal',kicker('Local studio · v1.2')+btn('hello','Hello World · Photo to woven wrap →','hello')+
+ modal('Optimal',kicker('Local studio · v1.2.1')+btn('hello','Hello World · Photo to woven wrap →','hello')+
+  line('Factories','Choose contacts and copy their emails',btn('factories','Browse mills'))+
   line('Open file','Artwork, weave or saved project',btn('open','Browse'))+
   line('Save editable copy','Keep pattern, setup and manual changes',btn('download:optimal','Save'))+
   line('Start fresh','Create an empty design',btn('new','New'))+
@@ -486,6 +487,7 @@ function act(key){
   case 'ice':hide();busy('Restoring Ice Plum…',async()=>loadProject(await IO.ice()));break;
   case 'new':startBlank();break;
   case 'help':help();break;
+  case 'factories':walkthrough(null,false,true);break;
   case 'hello':walkthrough();break;
   case 'spec':spec();break;
   case 'yarn':yarn();break;
