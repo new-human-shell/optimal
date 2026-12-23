@@ -1,6 +1,25 @@
-# Optimal 1.5.1
+# Optimal 1.6.0
 
 Optimal turns a drawing into a request for a woven sample. The default project is a 70 × 460 cm cotton wrap. The editor and six-step guide run on the phone. All size, yarn and draft choices remain provisional until a mill reviews them.
+
+## Try the new tools
+
+Open the agent workshop. Everything under **Try offline** works without a sign-in.
+
+- **Twill studio** adds a tool to Weave. Pick a region, enter the number of warp threads over and under, then try reversing the diagonal. Check the preview before applying.
+- **Cut planner** adds a tool to Design. Enter a list of lengths. It calculates whole repeats, marks each cut along the roll and can propose a new project length.
+- **Diamond lattice** generates a new repeating pattern and custom binding. **Ripple** resamples your own art across wrapped edges. Both show the result before replacing any artwork.
+
+Try asking for “a tool on Weave that lets me choose the number of threads over, under and the direction of each diagonal.” Tools can now define functions, calculate with arrays, generate artwork and drafts from coordinates, and use local input to propose project changes. See [program examples](PROGRAMS.md).
+
+## Test a ChatGPT connection
+
+1. Open **Agent workshop** and choose **Continue with ChatGPT** if necessary. Approve the connection, return and choose a model.
+2. Expand **ChatGPT · Account and usage**. If you want to check for paid usage, first use **Manage usage** to note the current allowance, app usage and available credits. Review automatic purchases before spending.
+3. Tap **Test connection** once. The app refreshes the model list, sends one random short code to the selected model and waits for a completed stream containing the expected answer. It sends no drawings or current prompt. This can use plan allowance or paid credits.
+4. **Live reply verified** shows the selected model and time, plus token counts and a request ID when available. The test is never automatically retried. The result stays on this panel when you open **Manage usage**. Switching accounts or closing and reopening the workshop clears it.
+
+OpenAI does not identify a credit debit in the model reply. Use [ChatGPT Usage](https://chatgpt.com/settings/usage) to confirm it separately. For personal accounts, included usage must have run out, credit use must be enabled and Optimal’s limit must be 100%. A matching entry for Optimal is the strongest evidence. Concurrent usage and rounding can make a balance change inconclusive. Keep purchases and app permissions under your own control.
 
 ## Agent workshop
 
@@ -99,8 +118,8 @@ bash tests/export-buffer.sh
 bash build.sh
 ```
 
-A local build uses a local signing identity and cannot replace a build signed by the distribution service. The Android build workflow runs the mobile browser test with Playwright and Chrome. Use the commit tag [emulator] to include Android emulator tests. It runs synthetic offline protocol tests, checks the recipient clipboard, traces a pencil sketch, creates a pocket ZIP and stops at the Android chooser. Browser checks include the clipboard contents, email and ZIP fields for custom art, and simulated AI settings. The isolated auth-device.sh test builds a disposable emulator-only package with synthetic responses. It exercises a 19-second background interval, real loopback callback, signature checks, model selection, simulated image suggestions and a full process restart. The published APK contains no fixture or test account. Actual account access and physical cameras require a separate device check. The publisher signs the release independently.
+A local build uses a local signing identity and cannot replace a build signed by the distribution service. The Android build workflow runs the mobile browser test with Playwright and Chrome. Use the commit tag [emulator] to include Android emulator tests. It runs synthetic offline protocol tests, checks the recipient clipboard, traces a pencil sketch, creates a pocket ZIP and stops at the Android chooser. For browser tests, set CHROME_PATH to Chrome and make playwright-core available to Node. Run node tests/connection.cjs, node tests/workshop.cjs, node tests/programs.cjs and node tests/ui.cjs. Browser checks include the clipboard contents, email and ZIP fields for custom art, and simulated AI settings. The isolated auth-device.sh test builds a disposable emulator-only package with synthetic responses. It exercises a 19-second background interval, real loopback callback, signature checks, model selection, a simulated connection check, simulated image suggestions and a full process restart. The published APK contains no fixture or test account. Actual account access and physical cameras require a separate device check. The publisher signs the release independently.
 
-To release, use the optimal-release artifact of a successful build. Copy only the sealed optimal.cms and release.json into .github/optimal/ on the website repository's deploy/optimal branch. Verify the matching version, package, signer and download hashes reported there. Keep the editable source and test artifacts in this private repository.
+To release, use the optimal-release artifact of a successful build. Copy only the sealed optimal.cms and release.json into .github/optimal/ on the website repository's deploy/optimal branch. Verify the matching version, package, signer and download hashes reported there. Keep the editable source and test artifacts in this repository.
 
 With playwright-core installed and CHROME_PATH set to a Chromium executable, run `node tests/workshop.cjs` to test proposal, revision, data isolation, a second browser profile, import and undo. The test uses a simulated account.

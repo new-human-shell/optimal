@@ -112,7 +112,14 @@ final class SignInFixture {
         check("fixture-image".equals(req.getString("model")));
         if(!body.contains("data:image")){
             check(req.getBoolean("stream")&&!req.getBoolean("store"));
-            check(req.getJSONArray("input").getJSONObject(0).getString("content").contains("Show two meters"));
+            String input=req.getJSONArray("input").getJSONObject(0).getString("content");
+            if(input.matches("OPTIMAL-[0-9a-f]{8}")){
+                String event=new JSONObject().put("type","response.output_text.delta").put("delta",input).toString();
+                Log.i(TAG,"check-ok");
+                return PlanProtocol.events(new BufferedReader(new StringReader(
+                    "data: "+event+"\n\ndata: {\"type\":\"response.completed\"}\n\n")));
+            }
+            check(input.contains("Show two meters"));
             JSONObject block=new JSONObject().put("type","stepper").put("key","meters").put("label","Meters").put("start",2);
             JSONObject snippet=new JSONObject().put("title","Length").put("place","home").put("blocks",new JSONArray().put(block));
             Log.i(TAG,"extension-ok");

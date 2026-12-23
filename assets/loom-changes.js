@@ -15,10 +15,92 @@ const LoomChanges=(()=>{
     brief:'name product fiber width length gsm appendNote',
     repeat:'mmW mmH nx ny endsPerCm picksPerCm maxFloat',
     yarns:'warp weft warpSpec weftSpec swap',
-    region:'region color weave rows',
+    region:'region color weave rows draft',
+    pattern:'w h palette expr',
     layout:'layout columns rows scale offsetX offsetY background',
     transform:'kind',structure:'kind front',lift:'end pick up'
   };
+  function checkFields(x){
+    assert(x&&typeof x.op==='string'&&own(operations,x.op),'Choose a supported project operation.');
+    fields(x,'op '+operations[x.op]);
+  }
+
+  // Compile a closed numeric expression once per drawing, never per pixel.
+  // Private source pixels can only be read as region numbers from this tile.
+  // No JS source, callbacks or attribute names come from the proposal.
+  const mod=(a,b)=>((a%b)+Math.abs(b))%Math.abs(b);
+  const unary={abs:Math.abs,floor:Math.floor,ceil:Math.ceil,round:Math.round,
+    sin:Math.sin,cos:Math.cos,sqrt:Math.sqrt,not:a=>+!a};
+  const binary={
+    '+':(a,b)=>a+b,'-':(a,b)=>a-b,'*':(a,b)=>a*b,'/':(a,b)=>a/b,'%':mod,
+    min:Math.min,max:Math.max,hypot:Math.hypot,'=':(a,b)=>+(a===b),
+    '!=':(a,b)=>+(a!==b),'<':(a,b)=>+(a<b),'>':(a,b)=>+(a>b),
+    '<=':(a,b)=>+(a<=b),'>=':(a,b)=>+(a>=b),and:(a,b)=>+!!(a&&b),or:(a,b)=>+!!(a||b)
+  };
+  function raster(expr,w,h,source,regions){
+    let nodes=0;
+    const finite=n=>{
+      if(!Number.isFinite(n)||Math.abs(n)>1e12)throw Error('Check the drawing formula for division by zero or an out-of-range number.');
+      return n;
+    };
+    const sample=(x,y)=>{
+      // Center-sample the old tile on the new grid. Wrap before resampling
+      // to keep motifs that cross an edge intact.
+      const col=Math.floor((mod(Math.floor(x),w)+.5)*source.w/w);
+      const row=Math.floor((mod(Math.floor(y),h)+.5)*source.h/h);
+      return source.a[row*source.w+col]+1;
+    };
+    const names={x:x=>x,y:(x,y)=>y,w:()=>w,h:()=>h};
+    if(source)names.src=sample;
+    function compile(t,depth=0){
+      assert(++nodes<=192&&depth<=20,'Use a smaller drawing formula (192 nodes, 20 levels).');
+      if(typeof t==='number'){finite(t);return ()=>t}
+      if(typeof t==='string'&&own(names,t))return names[t];
+      assert(Array.isArray(t)&&typeof t[0]==='string','Use numbers, coordinates or prefix arrays in the drawing formula.');
+      const op=t[0];
+      if(t.length===2&&own(unary,op)){
+        const f=unary[op],a=compile(t[1],depth+1);
+        return (x,y)=>finite(f(a(x,y)));
+      }
+      if(t.length===3&&(own(binary,op)||(source&&op==='sample'))){
+        const f=op==='sample'?sample:binary[op],a=compile(t[1],depth+1),b=compile(t[2],depth+1);
+        return (x,y)=>finite(f(a(x,y),b(x,y)));
+      }
+      if(t.length===4&&op==='if'){
+        const test=compile(t[1],depth+1),yes=compile(t[2],depth+1),no=compile(t[3],depth+1);
+        return (x,y)=>test(x,y)?yes(x,y):no(x,y);
+      }
+      throw Error('Check the operator and argument count in the drawing formula.');
+    }
+    const value=compile(expr);
+    assert(nodes*w*h<=36000000,'Use fewer pixels or a simpler formula (36 million node evaluations per tile).');
+    const a=new Uint8Array(w*h),base=source?1:0;
+    for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i++){
+      const v=value(x,y);
+      if(!Number.isInteger(v)||v<base||v>regions)
+        throw Error((source?'Return a region from 1 to '+regions:'Return a warp lift of 0 or 1')+' at x='+x+', y='+y+'.');
+      a[i]=v-base;
+    }
+    return a;
+  }
+  function draw(p,x,summary){
+    const old=p.art,{w=old.w,h=old.h,palette=old.palette}=x;
+    assert(bounds(w,1,4096,true)&&bounds(h,1,4096,true)&&w*h<=9000000,'Use a pattern up to 4,096 pixels per side and 9 million pixels total.');
+    assert(Array.isArray(palette)&&bounds(palette.length,1,8,true)&&palette.every(hex),'Use 1–8 #RRGGBB pattern colors.');
+    const a=raster(x.expr,w,h,old,palette.length);
+    summary.push(['Redraw tile',old.w+' × '+old.h+' px',w+' × '+h+' px']);
+    if(own(x,'palette')){
+      // Reuse the same binding defaults as a newly imported image.
+      p.bindings=Project.newProject({w:1,h:1,a:new Uint8Array(1),palette}).bindings;
+      summary.push(['Replace palette and reset bindings',old.palette.join(', '),palette.join(', ')]);
+    }
+    p.art={w,h,a,palette:palette.slice()};
+  }
+  const instructions=[
+    'To draw or remap actual textile artwork, put ONE pattern first in changes. Example {"op":"pattern","w":128,"h":128,"palette":["#203040","#BF9440"],"expr":["+",1,["%",["+",["floor",["/","x",16]],["floor",["/","y",16]]],2]]}. w,h pixels default to current; prefer 64–512 for new tiles. Omit palette to preserve existing regions and bindings. Supplying 1–8 colors replaces the palette and resets bindings to defaults, then region ops may customize. Return 1-based region per pixel. Origin top left. src is original region here; ["sample",x,y] reads original region at wrapped coordinates floored on this new grid. A pattern resets manual lifts.',
+    'For custom generated weave, region may use draft instead of rows/weave. Example {"op":"region","region":1,"draft":{"size":5,"expr":["<",["%",["+", "x",["*",2,"y"]],5],3]}}. size 1..16. Return 0 or 1 per crossing. Origin bottom left, x=end, y=pick. No src or sample in drafts.',
+    'Inside pattern/draft expr only: zero-based x,y; w,h are grid dimensions. Numeric prefix arrays. Unary abs floor ceil round sin cos (radians) sqrt not. Binary + - * / % (positive modulo) min max hypot = != < > <= >= and or. Comparisons return 1 or 0. ["if",test,yes,no] evaluates just one branch. Up to 192 nodes, depth 20, nodes*w*h <=36 million, absolute values <=1e12.'
+  ].join('\n');
   const ranges={
     width:[1,1000],length:[1,100000],gsm:[1,5000],mmW:[.001,1000000],mmH:[.001,1000000],
     nx:[10,12000,true],ny:[10,12000,true],endsPerCm:[.01,2000],picksPerCm:[.01,2000],maxFloat:[1,12000,true],
@@ -39,10 +121,9 @@ const LoomChanges=(()=>{
       assert(!seen.has(k),'Specify '+k+' only once.');seen.add(k);
       note(labels[k]||k[0].toUpperCase()+k.slice(1),p[k],v);p[k]=v;
     }
-    let layout,transform,structure,density;
+    let layout,transform,structure,density,pattern;
     for(const x of tool.changes){
-      assert(x&&typeof x.op==='string'&&own(operations,x.op),'Choose a supported project operation.');
-      fields(x,'op '+operations[x.op]);
+      checkFields(x);
       const keys=Object.keys(x).filter(k=>k!=='op');
       assert(keys.length,'Specify the values for '+x.op+'.');
       for(const k of keys)if(own(ranges,k)&&!(k==='rows'&&x.op==='region'))
@@ -71,9 +152,12 @@ const LoomChanges=(()=>{
             if(own(x,spec)){assert(clean(x[spec]),'Use a short yarn description.');set(spec,x[spec])}
             else if(own(x,k)&&source[k].toLowerCase()!==p[k].toLowerCase())set(spec,x[k]);
           }break;
+        case 'pattern':
+          assert(!pattern&&x===tool.changes[0],'Put one pattern first, before any other project changes.');
+          pattern=x;draw(p,x,summary);break;
         case 'region':{
           const indices=x.region==='all'?p.bindings.map((_,i)=>i):[region(x.region)];
-          assert(keys.length>1&&!(own(x,'rows')&&own(x,'weave')),'Give this region a color, weave or custom lift rows.');
+          assert(keys.length>1&&['rows','weave','draft'].filter(k=>own(x,k)).length<=1,'Give this region a color and/or one weave, rows or generated draft.');
           let b;
           if(own(x,'weave')){
             b=Engine.presets.find(v=>v.name===x.weave);
@@ -84,6 +168,13 @@ const LoomChanges=(()=>{
             assert(Array.isArray(r)&&bounds(r.length,1,16,true)&&r.every(s=>typeof s==='string'&&s.length===r.length&&/^[01]+$/.test(s)),'Use 1–16 square binary rows, bottom pick first.');
             b={name:'Custom '+r.length+' × '+r.length,size:r.length,bits:r.join('')};
           }
+          if(own(x,'draft')){
+            fields(x.draft,'size expr');
+            const {size,expr}=x.draft;
+            assert(bounds(size,1,16,true),'Choose a whole draft size from 1 to 16.');
+            const bits=raster(expr,size,size,null,1).join('');
+            b={name:'Generated '+size+' × '+size,size,bits};
+          }
           for(const i of indices){
             const label='Region '+(i+1);
             if(own(x,'color')){
@@ -93,7 +184,8 @@ const LoomChanges=(()=>{
             if(b){
               assert(!seen.has(label),'Specify one binding per region.');seen.add(label);
               if(b.bits!==p.bindings[i].bits){
-                summary.push([label+' weave',p.bindings[i].name,x.rows?x.rows.join(' / '):b.name]);
+                const rows=x.rows||(x.draft&&Array.from({length:b.size},(_,j)=>b.bits.slice(j*b.size,(j+1)*b.size)));
+                summary.push([label+' weave',p.bindings[i].name,rows?rows.join(' / '):b.name]);
                 p.bindings[i]={...b};
               }
             }
@@ -128,7 +220,7 @@ const LoomChanges=(()=>{
       const {columns=1,rows=1,scale=88,offsetX=0,offsetY=0,bg=Math.min(1,p.bindings.length-1)}=layout;
       summary.push(['Layout','',layout.layout+' · '+columns+' × '+rows+(['motif','stagger'].includes(layout.layout)?' · '+scale+'% on region '+(bg+1):'')+' · offset '+offsetX+'%, '+offsetY+'%']);
     }
-    if((transform||layout||p.nx!==source.nx||p.ny!==source.ny)&&Object.keys(p.overrides).length){
+    if((pattern||transform||layout||p.nx!==source.nx||p.ny!==source.ny)&&Object.keys(p.overrides).length){
       summary.push(['Manual lifts cleared by new grid or artwork',Object.keys(p.overrides).length,0]);p.overrides={};
     }
     for(const {end,pick,up} of lifts){
@@ -188,5 +280,5 @@ const LoomChanges=(()=>{
     for(const msg of [...warnings,...changes])add(root,'p',msg,'ws-message');
     add(root,'p',(proposal.changed?'The top Undo arrow restores the entire edit. ':'')+(cloth.pocket?'Pocket weave opens in Hello World for review and export. The editor keeps the single-layer source.':'No files will be shared.'));
   }
-  return {plan,preview};
+  return {plan,preview,checkFields,instructions};
 })();

@@ -33,7 +33,7 @@ let cfg,key,items=[],undo=null,dialog,pending='',proposal=null,draft=null,editin
     selected=-1,online=false,lastModel='',loadProblem='',family,loom;
 const inputs=['number','stepper','check','slider','note','list'];
 const numeric=b=>inputs.includes(b.type)&&b.type!=='note'&&b.type!=='list';
-/* mini-programs v1 */
+/* mini-programs */
 // A program is an expression tree with a persistent private store. No generated
 // code, network, native bridge calls or ambient JavaScript names are evaluated.
 const Mini=(()=>{
@@ -71,30 +71,69 @@ const Mini=(()=>{
    '<':2,'>':2,'<=':2,'>=':2,'=':2,'!=':2,and:2,or:2,not:1,if:3,
    cat:-1,len:1,trim:1,upper:1,lower:1,number:1,contains:2,split:2,join:2,
    list:-1,get:2,at:2,append:2,remove:2,replace:3,put:3,slice:3,
-   map:2,filter:2,sum:1,range:1,reverse:1,sort:1,now:0,date:0,random:0,literal:1
+   map:2,filter:2,reduce:3,scan:3,call:-1,let:3,
+   sum:1,range:1,reverse:1,sort:1,now:0,date:0,random:0,literal:1
  };
  const types='text heading input number check choice button group row each meter bars'.split(' ');
  function validate(b){
-  fields(b,'type key init view wide');
+  fields(b,'type key init view wide functions');
   require(key(b.key)&&dict(b.init)&&Object.keys(b.init).length<=64,'Give this program a key and initial values.');
   value(b.init);
   let remaining=1900;
-  function expr(e,d=0){
+  const funcs=has(b,'functions')?b.functions:{};
+  require(dict(funcs)&&Object.keys(funcs).length<=16,'Use at most 16 named functions.');
+  const calls=new Map();
+  for(const [name,fn] of Object.entries(funcs)){
+   fields(fn,'params body');
+   require(key(name)&&Array.isArray(fn.params)&&fn.params.length<=8&&fn.params.every(key)&&
+     new Set(fn.params).size===fn.params.length,'Give each function a name and up to 8 distinct parameters.');
+   calls.set(name,new Set());
+  }
+  // Legacy views permit these names at top level. Functions only receive
+  // their arguments and global state/metrics, never the caller's row or step.
+  const implicit=new Set(['item','index','step']);
+  function expr(e,d=0,scope=implicit,owner=null){
    require(--remaining>0&&d<22,'Simplify this program.');
+   const nested=(x,...names)=>expr(x,d+1,names.length?new Set([...scope,...names]):scope,owner);
    if(atom(e)){
     if(typeof e==='string'&&/^\$\w+$/.test(e)){
      const k=e.slice(1);
-     require(has(b.init,k)||has(cfg.metrics,k)||['item','index','step'].includes(k),'Unknown variable '+e);
+     require(has(b.init,k)||has(cfg.metrics,k)||scope.has(k),'Unknown variable '+e);
     }
     return;
    }
-   if(dict(e)){for(const [k,x] of Object.entries(e)){require(key(k));expr(x,d+1)}return}
+   if(dict(e)){for(const [k,x] of Object.entries(e)){require(key(k));nested(x)}return}
    require(Array.isArray(e)&&typeof e[0]==='string'&&has(arity,e[0]),'Unknown formula. Use ["list"] for an empty list.');
    const n=arity[e[0]];
    require(n<0||e.length===n+1,'Check the arguments for '+e[0]+'.');
-   if(e[0]==='literal'){value(e[1]);return}
-   for(let i=1;i<e.length;i++)expr(e[i],d+1);
+   switch(e[0]){
+    case 'literal':value(e[1]);return;
+    case 'call':{
+     const name=e[1];
+     require(typeof name==='string'&&has(funcs,name),'Call a declared function by name.');
+     require(e.length===funcs[name].params.length+2,'Check the arguments for '+name+'.');
+     if(owner)calls.get(owner).add(name);
+     for(let i=2;i<e.length;i++)nested(e[i]);
+     return;
+    }
+    case 'let':
+     require(key(e[1]),'Give this local value a name.');
+     nested(e[2]);nested(e[3],e[1]);return;
+    case 'map':case 'filter':nested(e[1]);nested(e[2],'item','index');return;
+    case 'reduce':case 'scan':nested(e[1]);nested(e[2]);nested(e[3],'item','index','acc');return;
+    default:for(let i=1;i<e.length;i++)nested(e[i]);
+   }
   }
+  for(const [name,fn] of Object.entries(funcs))expr(fn.body,0,new Set(fn.params),name);
+  const checked=new Set(),active=new Set();
+  function visit(name){
+   if(checked.has(name))return;
+   require(!active.has(name),'Functions cannot call themselves, even indirectly.');
+   active.add(name);
+   for(const next of calls.get(name))visit(next);
+   active.delete(name);checked.add(name);
+  }
+  for(const name of calls.keys())visit(name);
   function patch(p){
    require(dict(p)&&Object.keys(p).length,'Specify the values to change.');
    for(const [k,e] of Object.entries(p)){require(has(b.init,k),'Declare '+k+' in init.');expr(e)}
@@ -104,7 +143,7 @@ const Mini=(()=>{
     for(const n of nodes){
      require(--remaining>0&&dict(n)&&types.includes(n.type),'Check the program view.');
      const t=n.type;
-     fields(n,'type show color background size '+({text:'text',heading:'text',button:'label set steps repeat until disabled',input:'label key',number:'label key',choice:'label key choices',check:'label key',each:'items view',row:'view',group:'view',meter:'label value max',bars:'label values'})[t]);
+     fields(n,'type show color background size '+({text:'text',heading:'text',button:'label set steps repeat until disabled changes',input:'label key',number:'label key',choice:'label key choices',check:'label key',each:'items view',row:'view',group:'view',meter:'label value max',bars:'label values'})[t]);
      if(n.size!==undefined)require(Number.isInteger(n.size)&&n.size>=10&&n.size<=52);
      for(const k of ['color','background'])if(has(n,k))require(color(n[k]));
      for(const k of ['show','disabled','repeat','until'])if(has(n,k))expr(n[k]);
@@ -115,7 +154,16 @@ const Mini=(()=>{
      }else{
        expr(n.label);
        if(t==='button'){
-        require(!!n.set!==!!n.steps,'Use set or steps on a button.');
+        require(['set','steps','changes'].filter(k=>has(n,k)).length===1,'Choose one button behavior.');
+        if(has(n,'changes')){
+         require(loom&&Array.isArray(n.changes)&&n.changes.length>0&&n.changes.length<=32&&
+           !has(n,'repeat')&&!has(n,'until'),'Use a single batch of 1–32 project changes.');
+         for(const change of n.changes){
+          LoomChanges.checkFields(change);
+          for(const [field,x] of Object.entries(change))if(field!=='op')expr(x);
+         }
+         continue;
+        }
         const ps=n.steps||[n.set];require(Array.isArray(ps)&&ps.length&&ps.length<=24);
         ps.forEach(patch);
        }else if(t==='meter'){expr(n.value);expr(n.max)}
@@ -130,8 +178,8 @@ const Mini=(()=>{
   view(b.view,0);
  }
  // The evaluator's budget is shared across nested expressions and all rows.
- function evaluator(state,metrics){
-  let budget=36000,space=160000;
+ function evaluator(state,metrics,funcs={}){
+  let budget=36000,space=160000,depth=0;
   function inner(e,local={}){
    require(--budget>0,'This calculation needs too many steps.');
    if(typeof e==='string'&&/^\$\w+$/.test(e)){
@@ -142,12 +190,30 @@ const Mini=(()=>{
    if(dict(e))return Object.fromEntries(Object.entries(e).map(([k,v])=>[k,run(v,local)]));
    const op=e[0],arg=i=>run(e[i],local);
    if(op==='literal')return e[1];
+   if(op==='let')return run(e[3],{...local,[e[1]]:arg(2)});
+   if(op==='call'){
+    const fn=funcs[e[1]],frame={};
+    for(let i=0;i<fn.params.length;i++)frame[fn.params[i]]=arg(i+2);
+    return run(fn.body,frame);
+   }
    if(op==='if')return arg(1)?arg(2):arg(3);
    if(op==='and')return Boolean(arg(1)&&arg(2));
    if(op==='or')return Boolean(arg(1)||arg(2));
    const a=e.length>1?arg(1):0;
-   if(op==='map'||op==='filter')return list(a)[op]((item,index)=>run(e[2],{...local,item,index}));
+   if(op==='map'||op==='filter'||op==='reduce'||op==='scan'){
+    const rows=list(a);
+    require(rows.length<=400,'Process at most 400 rows.');
+    if(op==='map'||op==='filter')return rows[op]((item,index)=>run(e[2],{...local,item,index}));
+    let acc=arg(2);
+    const out=[];
+    for(let index=0;index<rows.length;index++){
+     acc=run(e[3],{...local,acc,item:rows[index],index});
+     if(op==='scan')out.push(acc);
+    }
+    return op==='scan'?out:acc;
+   }
    const b=e.length>2?arg(2):0,c=e.length>3?arg(3):0;
+   if(['>','<','>=','<='].includes(op))require(atom(a)&&atom(b),'Compare numbers or text.');
    switch(op){
     case '+':return num(a)+num(b);case '-':return num(a)-num(b);case '*':return num(a)*num(b);
     case '/':return num(b)?num(a)/num(b):0;case '%':return num(b)?num(a)%num(b):0;
@@ -165,25 +231,27 @@ const Mini=(()=>{
      return op==='cat'?vals.map(str).join('').slice(0,4000):vals;
     }
     case 'range':return Array.from({length:Math.max(0,Math.min(400,num(a)))},(_,i)=>i);
-    case 'at':case 'get':return has(a,b)&&!(b in {})?a[b]:'';
+    case 'at':case 'get':return atom(b)&&has(a,b)&&!(b in {})?a[b]:'';
     case 'put':require(dict(a)&&key(b));return {...a,[b]:c};
     case 'append':return [...list(a),b];case 'remove':return list(a).filter((v,i)=>i!==num(b));
     case 'replace':return list(a).map((v,i)=>i===num(b)?c:v);
     case 'slice':return (Array.isArray(a)?a:str(a)).slice(num(b),num(c));
     case 'sum':return list(a).reduce((n,x)=>n+num(x),0);
     case 'reverse':return [...list(a)].reverse();
-    case 'sort':return [...list(a)].sort((x,y)=>typeof x==='number'?x-y:str(x).localeCompare(str(y)));
+    case 'sort':return [...list(a)].sort((x,y)=>typeof x==='number'&&typeof y==='number'?x-y:str(x).localeCompare(str(y)));
     case 'now':return Date.now();case 'date':return new Date().toLocaleDateString();case 'random':return Math.random();
     default:throw Error('Check the formula.');
    }
   }
   function run(e,local){
-   const v=inner(e,local);space-=typeof v==='string'?v.length:Array.isArray(v)?v.length:1;
+   require(++depth<=96,'Use fewer nested calculations.');
+   const v=inner(e,local);depth--;
+   space-=typeof v==='string'?v.length:Array.isArray(v)?v.length:dict(v)?Object.keys(v).length:1;
    require(space>=0,'Use less output.');return v;
   }
   return run;
  }
- function bind(root,b,read,metrics,save){
+ function bind(root,b,read,metrics,save,review){
    let typing=null,rendering=false;
    // Update controls and conditionals on each keystroke without detaching the
    // current input. Moving that input would cancel Android IME composition.
@@ -207,7 +275,7 @@ const Mini=(()=>{
     if(rendering)return;
     rendering=true;
     try{
-     const state=read(),m=metrics()||{},run=evaluator(state,m);
+     const state=read(),m=metrics()||{},run=evaluator(state,m,b.functions);
      let nodes=0;
      const frame=E('div',null,'program-view');
      function display(parent,view,vars={}){
@@ -232,7 +300,14 @@ const Mini=(()=>{
          el=B(str(ev(n.label)),()=>{
           try{
            // All steps run in an isolated copy. No partial writes on failure.
-           const next={...read()},calc=evaluator(next,metrics()||{});
+           const next={...read()},calc=evaluator(next,metrics()||{},b.functions);
+           if(n.changes){
+            require(review,'Install the tool first.');
+            const changes=n.changes.map(change=>Object.fromEntries(Object.entries(change).map(
+              ([field,x])=>[field,field==='op'?x:calc(x,vars)])));
+            review(value(changes));
+            return;
+           }
            const count=n.repeat===undefined?1:Math.floor(num(calc(n.repeat,vars)));
            require(count>=0&&count<=512,'Choose 0 to 512 iterations.');
            for(let step=0;step<count;step++){
@@ -251,7 +326,8 @@ const Mini=(()=>{
            save(next);
           }catch(e){fail(e)}
          });
-         el.disabled=has(n,'disabled')&&!!ev(n.disabled);
+         el.disabled=(!!n.changes&&!review)||(has(n,'disabled')&&!!ev(n.disabled));
+         if(n.changes)el.textContent='Preview · '+el.textContent;
        }else if(t==='meter'||t==='bars'){
          el=E('div');el.append(E('span',str(ev(n.label))));
          const values=t==='meter'?[num(ev(n.value))]:list(ev(n.values)).slice(-64).map(num);
@@ -311,13 +387,38 @@ const Mini=(()=>{
    {type:'button',label:'Undo round',show:['len','$rounds'],set:{rounds:['slice','$rounds',0,-1]}},
    {type:'each',items:['slice','$rounds',-5,400],view:[{type:'text',text:['cat','• ',['if',['=','$item',1],'$left','$right']]}]}
   ]}]}};
+ const planner={ask:'Round each cut up to a whole repeat. Show cut marks and let me preview the total length on this project.',
+  tool:{title:'Cut planner',place:'home',blocks:[{type:'program',key:'roll',init:{cuts:'180, 460'},
+   functions:{
+    pieces:{params:[],body:['map',['split','$cuts',','],['number',['trim','$item']]]},
+    valid:{params:[],body:['let','sizes',['call','pieces'],['and',['<=',['len','$sizes'],32],
+       ['=',['len',['filter','$sizes',['or',['<=','$item',0],['>','$item',100000]]]],0]]]},
+    counts:{params:[],body:['map',['call','pieces'],['ceil',['/',['*',10,'$item'],'$mmH']]]},
+    cm:{params:['repeats'],body:['/',['round',['*',['*','$repeats','$mmH'],10]],100]},
+    total:{params:[],body:['call','cm',['reduce',['call','counts'],0,['+','$acc','$item']]]}
+   },
+   view:[
+    {type:'input',key:'cuts',label:'Lengths in cm, separated by commas'},
+    {type:'text',show:['not',['call','valid']],text:'Enter 1–32 positive lengths up to 100,000 cm each.'},
+    {type:'group',show:['call','valid'],view:[
+     {type:'heading',text:['cat',['call','total'],' cm total']},
+     {type:'text',text:['cat','Full repeats of ',['/','$mmH',10],' cm. Add allowances to your input lengths.']},
+     {type:'each',items:['scan',['call','counts'],0,['+','$acc','$item']],view:[
+      {type:'text',text:['cat','Cut ',['+',1,'$index'],' at ',['call','cm','$item'],' cm']}
+     ]},
+     {type:'button',label:'Set project length',disabled:['or',['<',['call','total'],1],['>',['call','total'],100000]],
+      changes:[{op:'brief',length:['call','total']}]}
+    ]}
+   ]}]}};
  const instructions=[
   'For NEW functionality that needs multiple steps, records, history, screens or string logic, prefer a program block inside blocks. Do not simulate existing native actions with a program. Example {"title":"Tracker","place":"home","blocks":[{"type":"program","key":"app","init":{"entry":"","names":[]},"view":[{"type":"input","label":"Name","key":"entry"},{"type":"button","label":"Add","set":{"names":["append","$names","$entry"],"entry":""}},{"type":"each","items":"$names","view":[{"type":"text","text":"$item"},{"type":"button","label":"Remove","set":{"names":["remove","$names","$index"]}}]}]}]}.',
   'Each program has isolated persistent init fields (numbers, booleans, text, arrays, records). Declare every variable. Identifiers start with a letter, letters/digits/_ up to 32, except index/item/step. view is a list of {type,...} nodes. Every node allows show:expr, size:10..52, color/background:#RRGGBB. text/heading need text:expr. input,number,check,choice need label:expr and key bound to string, number, boolean, string respectively. choice also needs choices:string[]. group or row takes view. each takes items:expr and view using $item,$index. meter needs label,value,max. bars needs label,values (numeric list).',
   'button needs label:expr and set:{key:expr,...} (simultaneous update) OR steps:[{key:expr,...},...] (sequential). Optional disabled:expr, repeat:expr up to 512 and until:expr checked before each iteration, $step starts at 0. Use a page variable and groups with show to navigate. No native calls in programs. Programs run locally.',
-  'Program expressions ONLY use "$key" for variables or available numeric metrics, other strings are literal. Numbers, booleans and record objects are expressions. Arrays mean prefix operations with argument counts '+JSON.stringify(arity)+'. -1 means variadic. cat concatenates text, list constructs arrays, get(record,field), at(list,index), put(record,field,value), append(list,value), remove(list,index), replace(list,index,value), slice(list,start,end), filter/map(list,expr) with $item and $index, range(n), now in ms. Keep field types stable. Use ["list"] to reset an array. Max 400 stored rows, use slice for long views.'
+  'Program expressions ONLY use "$key" for variables or available numeric metrics, other strings are literal. Numbers, booleans and record objects are expressions. Arrays mean prefix operations with argument counts '+JSON.stringify(arity)+'. -1 means variadic. cat concatenates text, list constructs arrays, get(record,field), at(list,index), put(record,field,value), append(list,value), remove(list,index), replace(list,index,value), slice(list,start,end), filter/map(list,expr) with $item and $index, range(n), now in ms. Keep field types stable. Use ["list"] to reset an array. Max 400 stored rows, use slice for long views.',
+  'Inside a program, optional functions:{"double":{"params":["x"],"body":["*",2,"$x"]}} declares up to 16 non-recursive formulas with 0–8 distinct parameters. ["call","double",3] returns 6. Functions see only parameters, init fields and metrics; pass row variables explicitly. ["let","x",value,body] binds $x inside body. ["reduce",list,seed,expr] folds using $acc, $item and $index. ["scan",list,seed,expr] returns all running results excluding seed. Example ["scan",["list",2,3],0,["+","$acc","$item"]] gives [2,5].',
+  'For a reusable textile tool, a program button may use changes INSTEAD of set/steps (no repeat or until). Example {"type":"button","label":"Resize","changes":[{"op":"brief","length":["call","double","$length"]}]}. Choose 1–32 project operations as below. Each op must be a fixed name. Every other field is a program expression. Use ["list",1,2] for array values and ["literal",["+", "x","y"]] for a literal pixel formula. Runs offline and requires a separate preview and confirmation per tap.'
  ].join('\n');
- return {validate,bind,restore,example,instructions};
+ return {validate,bind,restore,example,planner,instructions};
 })();
 /* end mini-programs */
 function validate(t){
@@ -506,7 +607,8 @@ function card(item,preview=false){
     grid.append(row);
     if(b.type==='program'){
       row.classList.add('ws-wide');
-      updates.push(Mini.bind(row,b,()=>state[k],()=>cfg.read(),value=>save({[k]:value})));
+      updates.push(Mini.bind(row,b,()=>state[k],()=>cfg.read(),value=>save({[k]:value}),
+        preview?null:changes=>reviewTool({title:t.title,changes})));
       continue;
     }
     if(b.when!==undefined)updates.push(v=>row.hidden=!calc(b.when,v));
@@ -685,7 +787,7 @@ function instructions(){
     'An expr is a number, a numeric variable name string, or prefix JSON array, e.g. ["*",["+",1,"price"],2]. Binary operators + - * / % > < >= <= = != min max and or. Unary abs round ceil floor not. Ternary ["if", condition, then, else]. Never infix or object notation. Labels must be brief. Provide working behavior, no filler. Use same language as request.',
     Mini.instructions,
     'Example for this app: '+JSON.stringify(cfg.examples[0]?.tool),
-    ...(loom?[LoomControls.instructions]:[])
+    ...(loom?[LoomControls.instructions,LoomChanges.instructions]:[])
   ].join('\n');
 }
 const $=k=>dialog.querySelector('#ws-'+k);
@@ -693,12 +795,32 @@ function tell(message){
   $('message').textContent=message||'';
   if(message&&dialog.open)$('message').scrollIntoView({block:'nearest'});
 }
+function clearReceipt(){
+  $('receipt').hidden=true;
+  $('receipt').removeAttribute('data-result');
+  $('receipt').textContent='';
+}
+function showReceipt(result){
+  const r=JSON.parse(result);
+  if(r.matched!==true||typeof r.model!=='string'||!Number.isSafeInteger(r.completedAt))throw Error();
+  const details=['Live reply verified · '+r.model,new Date(r.completedAt).toISOString()];
+  const counts=['input','output','total'].filter(k=>Number.isSafeInteger(r[k+'_tokens']))
+    .map(k=>r[k+'_tokens']+' '+k);
+  if(counts.length)details.push('Tokens · '+counts.join(' / '));
+  if(r.requestId)details.push('Request · '+r.requestId);
+  details.push('Billing source unknown. Check Optimal under Manage usage for credit activity.');
+  $('receipt').textContent=details.join('\n');
+  $('receipt').dataset.result='passed';
+  $('receipt').hidden=false;
+  $('receipt').scrollIntoView({block:'nearest'});
+}
 function command(op,payload={}){
   if(!window.Plan||pending&&op!=='cancel')return;
+  if(['checkPlan','status','login','signOut','select','textModels'].includes(op))clearReceipt();
   pending=op;
   try{
     controls();
-    $('status').textContent=({login:'Approve access in your browser, then return here.',extend:'Designing a change…',textModels:'Checking available models…',cancel:'Canceling…'})[op]||'Checking account…';
+    $('status').textContent=({checkPlan:'Checking the model list and sending one test…',login:'Approve access in your browser, then return here.',extend:'Designing a change…',textModels:'Checking available models…',cancel:'Canceling…'})[op]||'Checking account…';
     window.Plan.command(op,JSON.stringify(payload));
   }catch{pending='';controls();$('status').textContent='The connection is unavailable. Try reopening this screen.'}
 }
@@ -719,8 +841,10 @@ function controls(){
   $('net').hidden=!window.Plan;
   $('send').hidden=!online;
   $('send').disabled=busy||!$('model').value||!$('ask').value.trim();
-  $('account-name').textContent=online?'ChatGPT connected':window.Plan?'Connect ChatGPT':'Offline workshop';
-  $('account-box').open=!online||!!pending&&pending!=='extend';
+  $('test-info').hidden=!online||!$('model').value;
+  $('test').textContent='Test connection · '+($('model').selectedOptions[0]?.textContent||'ChatGPT');
+  $('account-name').textContent=online?'ChatGPT · Account and usage':window.Plan?'Connect ChatGPT':'Offline workshop';
+  if(!online||busy&&pending!=='extend')$('account-box').open=true;
 }
 function receive({detail:d}){
   if(!dialog?.open||!d)return;
@@ -730,7 +854,7 @@ function receive({detail:d}){
   selected=d.selected??-1;
   account=d.accounts?.[selected]||null;
   online=!!account?.connected;
-  $('account').replaceChildren(...(d.accounts||[]).map((a,i)=>new Option(a.email||'Account '+(i+1),String(i))));
+  $('account').replaceChildren(...(d.accounts||[]).map((a,i)=>new Option((i+1)+' · '+(a.email||'Account')+(a.pending?' · unfinished':a.connected?'':a.signedIn?' · plan off':' · signed out'),String(i))));
   $('account').value=String(selected);
   const available=d.textModels||[];
   const last=$('model').value||lastModel;
@@ -738,6 +862,8 @@ function receive({detail:d}){
   if(available.some(m=>m.slug===last))$('model').value=last;
   $('status').textContent=[d.message,d.stage,d.reason].filter(Boolean).join(' · ');
   controls();
+  if(['status','login'].includes(d.type)&&online&&!d.message)$('account-box').open=false;
+  if(!online||d.message&&d.type!=='usage')clearReceipt();
   const exceeded=String(d.reason||'').includes('subscription_sharing_usage_limit_exceeded');
   if(exceeded){
     $('account-box').open=true;
@@ -757,6 +883,11 @@ function receive({detail:d}){
     $('credits').open=false;
   }
   if(d.message){$('account-box').open=true;return}
+  if(d.type==='checkPlan'){
+    try{showReceipt(d.result)}
+    catch{$('status').textContent='Could not verify the test reply.'}
+    return;
+  }
   if(d.type==='extend'){
     try{
       const response=JSON.parse(d.result.trim().replace(/^```(?:json)?\s*/i,'').replace(/```\s*$/,''));
@@ -888,7 +1019,10 @@ function makeDialog(){
       '<select data-net id="ws-account" aria-label="ChatGPT account"></select>'+
       '<button data-net class="ws-primary" id="ws-login">Continue with ChatGPT</button>'+
       '<div class="ws-line"><button data-net id="ws-add">Add account</button><button data-net id="ws-renew">Reconnect</button><button data-net id="ws-logout">Sign out</button></div>'+
-      '<div class="ws-line"><button data-net id="ws-reload">Reload models</button><button data-net id="ws-usage">Manage usage</button></div></div></details>'+
+      '<div class="ws-line"><button data-net id="ws-reload">Reload models</button><button data-net id="ws-usage">Manage usage</button></div>'+
+      '<div id="ws-test-info" hidden><button data-net id="ws-test">Test connection</button>'+
+      '<p>Send one random code to the selected model. No design or prompt is sent. This may use credits. Check Usage before and after to verify spending.</p></div>'+
+      '<div id="ws-receipt" role="status" hidden></div></div></details>'+
     '<div class="ws-line"><div id="ws-status" role="status"></div><button id="ws-cancel" hidden>Cancel</button></div>'+
     '<label for="ws-ask" id="ws-target"></label><textarea id="ws-ask" rows="3" maxlength="3000"></textarea>'+
     '<select data-net id="ws-model" aria-label="Agent model" hidden></select>'+
@@ -917,6 +1051,11 @@ function makeDialog(){
   $('logout').onclick=()=>command('signOut');
   $('reload').onclick=()=>command('textModels');
   $('usage').onclick=()=>command('usage');
+  $('model').onchange=()=>{clearReceipt();controls()};
+  $('test').onclick=()=>{
+    if(!online||pending||!$('model').value)return;
+    command('checkPlan',{model:$('model').value});
+  };
   // ChatGPT controls eligibility and credit spending. No account switching,
   // silent resubmission, credit purchases or billing overrides in this app.
   const limits=E('details',null,'ws-credit-help');
@@ -979,11 +1118,41 @@ function open(which=''){
   if(loadProblem)tell(loadProblem);
   if(!pending)command('status');
 }
+// A tool's local inputs may be private. Keep the resolved proposal out of
+// draft, the JSON editor, the account request and the exported definition.
+function reviewTool(tool){
+  check(!dialog?.open&&!pending,'Finish the current preview first.');
+  const candidate=cfg.propose(tool);
+  if(!dialog)makeDialog();
+  const pane=E('div',null,'ws-body'),error=E('div','','ws-message');
+  pane.id='ws-tool-review';
+  pane.append(E('strong','Review · '+tool.title));
+  LoomChanges.preview(pane,candidate);
+  const label=candidate.review?(candidate.changed?'Apply and review sample':'Review sample'):'Apply to project';
+  const apply=B(label,()=>{
+    apply.disabled=true;
+    try{cfg.commit(candidate);back()}
+    catch(e){error.textContent=e.message||'Close this preview and try again.'}
+  },'ws-primary');
+  error.setAttribute('role','alert');
+  pane.append(error,apply);
+  dialog.querySelector('.ws-body').hidden=true;
+  dialog.append(pane);
+  $('done').textContent='Cancel';
+  dialog.showModal();
+  dialog.scrollTop=0;
+}
 function back(){
   if(!dialog?.open)return false;
   clearProposal();
   if(pending){window.Plan?.command('cancel','{}');pending=''}
-  dialog.close();return true;
+  dialog.close();
+  if($('tool-review')){
+    $('tool-review').remove();
+    dialog.querySelector('.ws-body').hidden=false;
+    $('done').textContent='Done';
+  }
+  return true;
 }
 function setup(config){
   if(cfg)return;
@@ -992,6 +1161,7 @@ function setup(config){
   document.body.classList.add(family?'ws-family':'ws-loom');
   styleConfig();
   cfg.examples.push(Mini.example);
+  if(loom)cfg.examples.push(Mini.planner);
   key='workshop.v1.'+cfg.name;
   try{
     const raw=localStorage.getItem(key);

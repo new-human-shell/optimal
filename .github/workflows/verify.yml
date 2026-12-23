@@ -13,6 +13,7 @@ jobs:
           sparse-checkout: |
             .github
             assets
+            release
           persist-credentials: false
       - name: Check the Android list and download both copies
         run: |

@@ -200,7 +200,7 @@
       el('model').replaceChildren(...options.map(m=>new Option(m.display||m.slug,m.slug)));
       if(options.some(m=>m.slug===current))el('model').value=current;
       controls();details(d);status(reason.includes('subscription_sharing_usage_limit_exceeded')?
-        'ChatGPT reached a plan or app limit. In Manage usage, allow apps to use credits and set Optimal to 100% under App limits. Check your balance and automatic purchases before retrying.':
+        'ChatGPT reached a plan or app limit. Review Manage usage before retrying. Credit use requires an eligible account, an available balance, 100% for Optimal and separate permission. Check automatic purchases first.':
         d.message||(d.type==='cancel'?'Canceled.':''));
       if(d.message||!connected){
         el('usage').classList.toggle('primary',/limits|429/.test(reason));clear();

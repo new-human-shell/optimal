@@ -104,6 +104,30 @@ public final class PlanProtocolTest {
         rejects(IOException.class, () -> PlanProtocol.imageRequest("example", fixture + new String(new char[2200000])));
     }
 
+    private static void checkPlan() throws Exception {
+        String probe="OPTIMAL-12ab34cd";
+        JSONObject body=new JSONObject(PlanProtocol.checkBody("example",probe));
+        expect(body.length()==5 && !body.getBoolean("store") && body.getBoolean("stream"),"minimal plan test");
+        expect(body.getJSONArray("input").getJSONObject(0).getString("content").equals(probe),"challenge only");
+        String delta="data: "+new JSONObject().put("type","response.output_text.delta").put("delta",probe)+"\n\n";
+        JSONObject event=new JSONObject().put("type","response.completed");
+        JSONObject response=new JSONObject().put("status","completed").put("usage",new JSONObject()
+            .put("input_tokens",12).put("output_tokens",5).put("total_tokens",17).put("extra","redacted"));
+        event.put("response",response);
+        JSONObject receipt=new JSONObject();
+        String reply=PlanProtocol.events(new BufferedReader(new StringReader(delta+"data: "+event)),receipt);
+        PlanProtocol.verifyEcho(reply,probe);
+        expect(receipt.getInt("total_tokens")==17 && receipt.length()==3,"counts only");
+        rejects(PlanProtocol.Notice.class,()->PlanProtocol.verifyEcho(reply,probe+"X"));
+        rejects(PlanProtocol.Notice.class,()->read(delta));
+        response.put("status","incomplete");
+        rejects(PlanProtocol.Notice.class,()->read(delta+"data: "+event));
+        response.remove("usage");response.put("status","completed");
+        JSONObject partial=new JSONObject();
+        PlanProtocol.events(new BufferedReader(new StringReader(delta+"data: "+event)),partial);
+        expect(partial.length()==0,"no usage reported");
+    }
+
     private static void responses() throws Exception {
         String first = ": keepalive\r\nevent: response.output_text.delta\r\n" +
                 "data: {\"type\":\"response.output_text.delta\",\r\ndata: \"delta\":\"梅\"}\r\n\r\n";
@@ -116,13 +140,41 @@ public final class PlanProtocolTest {
         for (String type : new String[]{"response.incomplete", "response.failed", "error"}) {
             rejects(PlanProtocol.Notice.class, () -> read(first + "data: {\"type\":\"" + type + "\"}\n\n" + done));
         }
-        PlanProtocol.HttpFailure quota = rejects(PlanProtocol.HttpFailure.class, () ->
-                read("data: {\"type\":\"error\",\"code\":\"subscription_sharing_usage\"}\n\n"));
-        expect(quota.code == 429, "usage limit");
-        String limit="subscription_sharing_usage_limit_exceeded";
-        String nested=new JSONObject().put("type","response.failed").put("response",
-            new JSONObject().put("error",new JSONObject().put("code",limit))).toString();
-        expect(limit.equals(PlanProtocol.errorCode(nested)),"preserve nested quota reason");
+        for (String[] pair : new String[][] {
+                {"429","subscription_sharing_usage_limit_exceeded"},
+                {"503","subscription_sharing_usage_unavailable"},
+                {"503","subscription_sharing_user_unavailable"},
+                {"401","subscription_sharing_invalid_user"},
+                {"400","subscription_sharing_unsupported_capability"},
+                {"403","subscription_sharing_user_not_eligible"},
+                {"403","subscription_sharing_route_not_supported"},
+                {"403","chatpass_v2_scope_not_authorized"},
+                {"403","chatpass_v2_invalid_authorization_context"}}) {
+            String code = pair[1];
+            JSONObject reason = new JSONObject().put("code",code);
+            JSONObject nested = new JSONObject().put("type","response.failed").put("response",
+                    new JSONObject().put("error",reason));
+            JSONObject direct = new JSONObject().put("type","error").put("code",code);
+            for (JSONObject event : new JSONObject[]{nested,direct}) {
+                PlanProtocol.HttpFailure failure = rejects(PlanProtocol.HttpFailure.class, () ->
+                        read(first + "data: " + event + "\n\n" + done));
+                expect(failure.code == Integer.parseInt(pair[0]) && code.equals(failure.reason),
+                        "correct recovery for " + code);
+            }
+        }
+        String limit = "subscription_sharing_usage_limit_exceeded";
+        JSONObject fallback = new JSONObject().put("error", new JSONObject()
+                .put("code",JSONObject.NULL).put("type",limit));
+        expect(limit.equals(PlanProtocol.errorCode(fallback.toString())), "null code with structured type");
+        for (String unknown : new String[]{"subscription_sharing_usage", limit + "_other", "unknown"}) {
+            JSONObject event = new JSONObject().put("type","error").put("code",unknown).put("message",limit);
+            PlanProtocol.Notice stopped = rejects(PlanProtocol.Notice.class, () ->
+                    read(first + "data: " + event + "\n\n" + done));
+            expect(!(stopped instanceof PlanProtocol.HttpFailure), "no quota signal in untrusted text");
+        }
+        PlanProtocol.HttpFailure limited = new PlanProtocol.HttpFailure(429);
+        expect(limited.code==429 && limited.reason.isEmpty() && !limited.getMessage().contains("credits"),
+                "an HTTP limit alone does not identify the billing source");
         String oversized = new String(new char[16001]).replace('\0', 'x');
         rejects(PlanProtocol.Notice.class, () -> read(second.replace("花", oversized) + done));
     }
@@ -160,6 +212,7 @@ public final class PlanProtocolTest {
         permissions();
         image();
         responses();
+        checkPlan();
         System.out.println("Optimal offline protocol tests passed");
     }
 }

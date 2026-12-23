@@ -37,6 +37,7 @@ jobs:
           export NODE_PATH="$RUNNER_TEMP/test/node_modules" CHROME_PATH="$(which google-chrome)"
           node tests/workshop.cjs
           node tests/programs.cjs
+          node tests/connection.cjs
           for t in engine trace project pack adacad sample yard ee photo letter assist ui; do node "tests/$t.cjs"; done
           bash tests/export-buffer.sh
       - uses: actions/upload-artifact@v4

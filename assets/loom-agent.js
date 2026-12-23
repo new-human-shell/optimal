@@ -74,7 +74,39 @@ const LoomAgent=(()=>{
         bindings[region-1]={...preset};edit({bindings},'cloth');
       }}
     };
+    const distance=['+',['abs',['-','x',47.5]],['abs',['-','y',47.5]]];
     examples.push(
+      {ask:'Add a twill designer to Weave. Let me choose a region, adjust over and under counts and reverse the diagonal.',
+        tool:{title:'Twill studio',place:'weave',blocks:[{
+          type:'program',key:'twill',init:{zone:1,over:3,under:2,reverse:false},
+          functions:{
+            size:{params:[],body:['+','$over','$under']},
+            valid:{params:[],body:['and',['<=',['call','size'],16],
+              ['=',3,['len',['filter',['list','$zone','$over','$under'],['and',['>', '$item',0],['=',['round','$item'],'$item']]]]]]}
+          },
+          view:[
+            {type:'number',label:'Artwork region',key:'zone'},
+            {type:'number',label:'Warp over',key:'over'},
+            {type:'number',label:'Warp under',key:'under'},
+            {type:'check',label:'Reverse diagonal',key:'reverse'},
+            {type:'text',show:['not',['call','valid']],text:'Use positive whole numbers. Over plus under can be at most 16.'},
+            {type:'text',show:['>','$zone','$regions'],text:['cat','This drawing has ', '$regions',' regions.']},
+            {type:'button',label:['cat','$over','/','$under',' twill'],disabled:['or',['not',['call','valid']],['>','$zone','$regions']],
+              changes:[{op:'region',region:'$zone',draft:{size:['call','size'],
+                expr:['list','<',['list','%',['list',['if','$reverse','-','+'],'x','y'],['call','size']],'$over']}}]}
+          ]
+        }]}},
+      {ask:'Replace my tile with nested diamonds. Give the border an eight-end zigzag weave.',
+        tool:{title:'Diamond lattice',changes:[
+          {op:'pattern',w:96,h:96,palette:['#193354','#987E54','#E7C977'],
+            expr:['if',['<',distance,28],1,['if',['<',distance,32],3,['if',['<',distance,48],2,3]]]},
+          {op:'region',region:2,draft:{size:8,
+            expr:['<',['%',['+',['min','x',['-',8,'x']],'y'],4],2]}}
+        ]}},
+      {ask:'Make a 512 × 512 pixel study of the current drawing bent into two gentle waves. Wrap pixels across the seam.',
+        tool:{title:'Ripple',changes:[
+          {op:'pattern',w:512,h:512,expr:['sample',['+','x',['round',['*',['/','w',12],['sin',['*',12.566370614359172,['/','y','h']]]]]],'y']}
+        ]}},
       {ask:'Make a 35 × 180 cm scarf with a 175 mm repeat, pine and peach yarns, a mirrored motif and twill in region 1.',
         tool:{title:'Pine scarf',changes:[
           {op:'brief',product:'Scarf',width:35,length:180,gsm:160},

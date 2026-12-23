@@ -40,7 +40,7 @@ source=client.read_text()
 if source.count('activity.startActivity(browser)')!=1:
     raise RuntimeError('Fixture browser entry changed')
 client.write_text(source.replace('activity.startActivity(browser)','SignInFixture.open(activity,url)'))
-stub('PlanProtocol',r'String\s+request\(String\s+endpoint,\s*String\s+access,\s*String\s+body,\s*boolean\s+events\)',
+stub('PlanProtocol',r'String\s+request\(String\s+endpoint,\s*String\s+access,\s*String\s+body,\s*boolean\s+events,\s*JSONObject\s+receipt\)',
      'return SignInFixture.request(endpoint,access,body,events);')
 if '.openConnection(' in (base/'PlanProtocol.java').read_text():raise RuntimeError('Unexpected live transport in fixture')
 index=pathlib.Path('assets/index.html')
@@ -74,6 +74,11 @@ cat > assets/fixture.js <<'JS'
       stage='workshop login';
       (await find('#loom-agent')).click();
       (await find('#ws-login')).click();
+      stage='account check';
+      await find('#ws-model');
+      if(!$('#ws-account-box').open)$('#ws-account-name').click();
+      (await find('#ws-test')).click();
+      await find('#ws-receipt[data-result="passed"]');
       const ask=await find('#ws-ask');
       ask.value='Show two meters in a counter';
       ask.dispatchEvent(new Event('input'));
@@ -160,6 +165,7 @@ try:
     until('identity-issued')
     launch()
     until('initial-session')
+    until('check-ok')
     until('extension-ok')
     until('analyze-ok')
     result()

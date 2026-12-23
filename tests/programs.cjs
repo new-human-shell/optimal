@@ -52,6 +52,10 @@ const assets=path.resolve(__dirname,'..','assets');
     assert.equal(requests.length,2);
     assert.equal(requests[0].input,requests[1].input);
     assert.match(requests[1].instructions,/program block/);
+    assert.match(requests[1].instructions,/\["scan"/);
+    assert.match(requests[1].instructions,/\["call"/);
+    assert.match(requests[1].instructions,/changes INSTEAD/);
+    assert(requests[1].instructions.length<=32000);
     const score=p.locator('[data-workshop] .program-view').first();
     const button=score.getByText('Advance');
     const field=score.locator('input[type=text]');
@@ -66,7 +70,98 @@ const assets=path.resolve(__dirname,'..','assets');
     assert.match(await score.innerText(),/Points 14/);
     await p.reload();
     assert.match(await score.innerText(),/Points 14/);
+    // Cut planner is a local definition, with the same validation as a model's reply.
+    await p.click('#loom-agent');
+    await p.locator('#ws-examples button').filter({hasText:'Cut planner'}).click();
+    assert.match(await p.innerText('#ws-preview'),/Cut 1 at 210 cm/);
+    assert.match(await p.innerText('#ws-preview'),/Cut 2 at 700 cm/);
+    assert(await p.locator('#ws-preview .program-view button').isDisabled());
+    await p.click('#ws-install');
+    const planner=p.locator('[data-workshop] .ws-card').filter({hasText:'Cut planner'});
+    const cuts=planner.locator('input');
+    const preview=planner.getByRole('button',{name:'Preview · Set project length'});
+    await cuts.fill('35, aa');
+    assert.match(await planner.innerText(),/positive lengths/);
+    assert(!await preview.isVisible());
+    await cuts.fill('35, 65, 77');
+    assert.match(await planner.innerText(),/Cut 3 at 210 cm/);
+    await p.reload();
+    assert.equal(await cuts.inputValue(),'35, 65, 77');
+    const projectLength=async n=>assert((await p.textContent('#panel')).includes('70 × '+n+' cm'));
+    await preview.click();
+    assert.match(await p.innerText('#ws-tool-review'),/Length \(cm\)/);
+    assert(!await p.isVisible('#ws-send'));
+    await projectLength(460);
+    await p.click('#ws-done');
+    await projectLength(460);
+    await preview.click();
+    await p.click('#ws-tool-review button');
+    await projectLength(210);
+    await p.click('#undo');
+    await projectLength(460);
+    assert.equal(await p.evaluate(()=>requests.length),0);
+    await planner.getByRole('button',{name:'Edit',exact:true}).click();
+    const json=await p.inputValue('#ws-json');
+    assert(!json.includes('35, 65, 77'));
+    assert(!json.includes('"length": 210'));
+    await p.click('#ws-new');
+    await p.click('#ws-source summary');
+    const propose=async opts=>{
+      const block={type:'program',key:'t',init:{base:7,result:0},view:[{type:'text',text:'$base'}],...opts};
+      await p.fill('#ws-json',JSON.stringify({title:'Scoped functions',place:'home',blocks:[block]}));
+      await p.click('#ws-check');
+    };
+    const fn=(body,...params)=>({params,body});
+    const show=text=>[{type:'text',text}];
+    const btn=options=>[{type:'button',label:'Run',...options}];
+    const bad=[
+      {functions:{f:fn(['call','g']),g:fn(['call','f'])}},
+      {functions:{f:fn(1,'x','x')}},
+      {functions:{f:fn('$x','x')},view:show(['call','f'])},
+      {functions:{f:fn('$item')}},
+      {functions:{f:fn('$missing')}},
+      {view:show(['call','unknown'])},
+      {view:show(['let','constructor',1,2])},
+      {view:show(['reduce',['list',1],0,'$missing'])},
+      {view:btn({changes:[{op:'unknown'}]})},
+      {view:btn({changes:[{op:'brief',unknown:1}]})},
+      {view:btn({changes:[{op:'brief',length:5}],set:{base:0}})},
+      {view:btn({changes:[{op:'brief',length:5}],repeat:1})}
+    ];
+    for(const spec of bad){
+      await propose(spec);
+      assert(!await p.isVisible('#ws-install'),JSON.stringify(spec));
+      assert((await p.innerText('#ws-message')).length>0);
+    }
+    await propose({
+      functions:{
+        add:fn(['+','$base','$x'],'x'),
+        results:fn(['let','base',100,['map',['list',3,9],['call','add','$item']]])
+      },
+      view:[
+        ...show(['cat','Mapped ',['join',['call','results'],',']]),
+        ...show(['cat','Seed ',['reduce',['list'],42,['+','$acc','$item']]]),
+        ...show(['cat','Fold ',['reduce',['list',1,2,3],0,['+',['*',10,'$acc'],'$item']]]),
+        ...show(['cat','Base ','$base']),
+        ...btn({steps:[{base:12},{result:['sum',['map',['range',400],['sum',['map',['range',400],'$item']]]]}]}),
+        {type:'button',label:'Invalid length',changes:[{op:'brief',width:50,length:['-',0,'$base']}]}
+      ]
+    });
+    await p.click('#ws-install');
+    const card=p.locator('[data-workshop] .ws-card').filter({hasText:'Scoped functions'});
+    assert.match(await card.innerText(),/Mapped 10,16/);
+    assert.match(await card.innerText(),/Seed 42/);
+    assert.match(await card.innerText(),/Fold 123/);
+    await card.getByText('Run',{exact:true}).click();
+    assert.match(await card.locator('[role=alert]').innerText(),/too many steps|less output/);
+    assert.match(await card.innerText(),/Base 7/);
+    await card.getByText(/Invalid length/).click();
+    assert.match(await card.locator('[role=alert]').innerText(),/Invalid length/);
+    assert.equal(await p.locator('#ws-tool-review').count(),0);
+    await projectLength(460);
+    await p.reload();
+    assert.match(await card.innerText(),/Base 7/);
     assert.deepEqual(errors,[]);
-    console.log('Usage recovery, explicit retry and program persistence passed.');
+    console.log('Usage recovery, persistence, scoped functions, bounded folds, cut planner, private preview, apply, undo and rejection passed.');
   } finally {await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
