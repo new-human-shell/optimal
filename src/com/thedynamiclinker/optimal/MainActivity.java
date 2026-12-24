@@ -2,6 +2,7 @@ package com.thedynamiclinker.optimal;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.Intent;
 import android.graphics.Insets;
@@ -9,6 +10,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.MediaStore;
+import android.provider.Settings;
 import android.util.AtomicFile;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
@@ -203,6 +205,9 @@ public final class MainActivity extends Activity {
                 if (ticket != incomingSerial || isDestroyed() || isFinishing()) file.delete();
                 else queueImage(file, mime);
             });
+        } catch (SecurityException denied) {
+            if (temp != null) temp.delete();
+            notifyUser("Picture access expired. Choose it again in Files.");
         } catch (IOException | RuntimeException failed) {
             if (temp != null) temp.delete();
             notifyUser("Could not open the shared picture. Try a local image under 64 MB.");
@@ -268,17 +273,35 @@ public final class MainActivity extends Activity {
                 notifyUser("The camera is unavailable. Choose a picture instead.");
             }
         }
+        // Both pickers grant access to the selected items only. Optimal never needs
+        // library-wide storage permission or direct access to the camera.
         Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                 .setType(type).putExtra(Intent.EXTRA_ALLOW_MULTIPLE, allowMultiple)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         try {
             startActivityForResult(picker, OPEN_FILE);
-        } catch (RuntimeException e) {
-            fileCallback = null;
-            callback.onReceiveValue(null);
-            notifyUser("No file picker is available.");
+        } catch (RuntimeException unavailable) {
+            try {
+                startActivityForResult(picker.setAction(Intent.ACTION_GET_CONTENT), OPEN_FILE);
+            } catch (RuntimeException blocked) {
+                fileCallback = null;
+                callback.onReceiveValue(null);
+                pickerSettings("Enable Files or a compatible picker in Android Settings, then choose your file again.");
+            }
         }
         return true;
+    }
+
+    // Android's picker owns the temporary grant. A permission toggle on Optimal
+    // cannot re-enable a disabled system picker.
+    private void pickerSettings(String message) {
+        if (isFinishing() || isDestroyed()) return;
+        new AlertDialog.Builder(this).setTitle("File picker unavailable").setMessage(message)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton("Apps settings", (dialog, which) -> {
+                    try { startActivity(new Intent(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS)); }
+                    catch (RuntimeException unavailable) { notifyUser("Open Android Settings and choose Apps."); }
+                }).show();
     }
 
     private static boolean externalDocument(Uri uri) {
@@ -330,6 +353,8 @@ public final class MainActivity extends Activity {
                     return;
                 }
             }
+            if (result == RESULT_OK && files.isEmpty())
+                notifyUser("Android did not share a readable file. Choose it again in Files.");
             callback.onReceiveValue(files.isEmpty() ? null : files.toArray(new Uri[0]));
         } else if (request == SAVE_FILE && pendingSave != null) {
             ExportBuffer.Item item = pendingSave;
@@ -393,6 +418,8 @@ public final class MainActivity extends Activity {
             pendingSave = null;
             item.file.delete();
             complete(item, "error");
+            if ("save".equals(item.action))
+                pickerSettings("Enable Android Files in Settings to save a copy, or use Share instead.");
         }
     }
 

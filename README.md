@@ -1,8 +1,4 @@
-# Optimal 1.7.2
-
-### Add a tool from chat
-
-Describe a change and choose **Apply with ChatGPT**. The app checks the returned tool, saves it on this device and keeps the earlier version in **My snippets**. To inspect the tool before installing it, choose **Preview first**. You can edit the tool later or undo an update. Each ChatGPT request may use credits. File lists use a folder you choose and stay on the device.
+# Optimal 1.7.3
 
 Optimal turns a drawing into a request for a woven sample. The default project is a 70 × 460 cm cotton wrap. The editor and six-step guide run on the phone. All size, yarn and draft choices remain provisional until a mill reviews them.
 
@@ -27,9 +23,13 @@ The model reply reports no information about which balance paid for it. Use [Cha
 
 ## Agent workshop
 
+Choose **Apply with ChatGPT** to add a tool from a description. The app checks the reply before saving it. **Preview first** lets you try the result before installing it. Requests can use credits. A tool can add inputs, buttons, calculations and lists. It can only call actions the app supports. For a file list, choose a folder on your phone. The list stays local.
+
+Open **My snippets** to edit a tool or use **Undo**. **Version history** keeps up to ten previous sets of tools on the device, depending on size and available space. **Export all** saves the current set and its values. Keep that file private. Use **Import** in the same app on another phone to restore it. The export omits older versions and sign-in details.
+
 Tap **Connect agent**, choose **Continue with ChatGPT**, approve in the browser and return. Sign in separately on each device and in each app. Use a compatible ChatGPT plan and choose one of the models returned for that account. A request uses your plan limits and may consume credits.
 
-Describe a change in the text box. Android voice typing works there too. **Design with ChatGPT** sends the request, a description of the app's capabilities, and the definition currently being revised or previewed. Saved control values, live metrics and other app records stay on the phone. An edited definition can include personal text you put in its labels. The response must pass a local schema check. Preview the snippet, then install it. Preview inputs are for testing and reset on installation. Action buttons run only after installation and a tap.
+Describe a change in the text box. Android voice typing works there too. Either ChatGPT button sends the request, a description of the app's capabilities, and the definition currently being revised or previewed. Saved control values, live metrics and other app records stay on the phone. An edited definition can include personal text you put in its labels. The response must pass a local schema check. Project edits and shortcuts that invoke app actions still require review. Preview inputs are for testing and reset on installation. Action buttons run only after installation and a tap.
 
 **Edit the current design.** Ask for a concrete change, such as “Make this a 35 × 180 cm scarf, mirror the repeat and use 3/1 twill for region 1.” Review the indexed artwork and the woven estimate, field changes, crossing counts and float warnings. **Apply to project** updates the open design as one undoable step. The app checks the result against the preview. Use the editor’s top Undo arrow to restore the previous textile. Save a project copy to retain both versions. The editor clears existing manual lifts when changing the grid or moving the artwork. The preview shows how many lifts would be cleared.
 
