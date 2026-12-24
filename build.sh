@@ -34,8 +34,8 @@ for tool in javac java jar zip; do
     command -v "$tool" >/dev/null || fail "Missing $tool on PATH."
 done
 [[ -s assets/index.html ]] || fail 'Missing assets/index.html.'
-VERSION_CODE="${VERSION_CODE:-22}"
-VERSION_NAME="${VERSION_NAME:-1.8.2}"
+VERSION_CODE="${VERSION_CODE:-23}"
+VERSION_NAME="${VERSION_NAME:-1.8.3}"
 [[ "$VERSION_CODE" =~ ^[1-9][0-9]*$ ]] || fail 'VERSION_CODE must be a positive integer.'
 target="${TARGET_SDK:-$COMPILE_SDK}"
 [[ "$target" =~ ^[0-9]+$ && "$target" -ge 35 && "$target" -le "$COMPILE_SDK" ]] \
@@ -53,7 +53,7 @@ printf 'Building Optimal %s (%s) with Android %s, build-tools %s, target %s\n' \
     --version-code "$VERSION_CODE" --version-name "$VERSION_NAME" \
     -A assets -o "$temp/app.apk" "$temp/resources.zip"
 javac --release 8 -encoding UTF-8 -classpath "$android_jar" \
-    -d "$temp/classes" src/com/thedynamiclinker/optimal/*.java
+    -d "$temp/classes" src/com/thedynamiclinker/optimal/*.java src/org/yhwh/surface/*.java src/org/yhwh/runtime/*.java src/app/featurehost/*.java
 jar --create --file "$temp/code.jar" -C "$temp/classes" .
 "$bt/d8" --release --min-api 29 --lib "$android_jar" --output "$temp/dex" "$temp/code.jar"
 zip -q -j -0 "$temp/app.apk" "$temp"/dex/classes*.dex

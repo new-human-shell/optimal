@@ -72,7 +72,7 @@ const assets=path.resolve(__dirname,'..','assets');
     assert.match(await score.innerText(),/Points 14/);
     // Cut planner is a local definition, with the same validation as a model's reply.
     await p.click('#loom-agent');
-    await p.locator('#ws-examples button').filter({hasText:'Cut planner'}).click();
+    await require('./preview-fixture.cjs')(p,'Cut planner');
     assert.match(await p.innerText('#ws-preview'),/Cut 1 at 210 cm/);
     assert.match(await p.innerText('#ws-preview'),/Cut 2 at 700 cm/);
     assert(await p.locator('#ws-preview .program-view button').isDisabled());

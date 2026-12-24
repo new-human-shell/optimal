@@ -7,7 +7,7 @@ module.exports=async function exercise(page){
   const click=s=>page.locator(s).click();
   const open=async()=>{await click('#loom-agent');await page.waitForSelector('#ws-send')};
   const install=async()=>{await click('#ws-install');await page.waitForSelector('#ws-dialog',{state:'hidden'})};
-  const example=t=>page.locator('#ws-examples button').filter({hasText:t}).click();
+  const example=t=>require('./preview-fixture.cjs')(page,t);
   const rendered=()=>page.locator('#panel').textContent();
   const readProject=async()=>{
     const [file]=await Promise.all([page.waitForEvent('download'),click('#save')]);

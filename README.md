@@ -4,13 +4,7 @@ Optimal turns a drawing into a request for a woven sample. The default project i
 
 ## Try the new tools
 
-Open the agent workshop. Everything under **Try offline** works without a sign-in.
-
-- **Twill studio** adds a tool to Weave. Pick a region, enter the number of warp threads over and under, then try reversing the diagonal. Check the preview before applying.
-- **Cut planner** adds a tool to Design. Enter a list of lengths. It calculates whole repeats, marks each cut along the roll and can propose a new project length.
-- **Diamond lattice** generates a new repeating pattern and custom binding. **Ripple** resamples your own art across wrapped edges. Both show the result before replacing any artwork.
-
-Try asking for “a tool on Weave that lets me choose the number of threads over, under and the direction of each diagonal.” Tools can now define functions, calculate with arrays, generate artwork and drafts from coordinates, and use local input to propose project changes. See [program examples](PROGRAMS.md).
+Open the agent workshop and describe the change you want. Preview the returned feature before installing it. Use **My snippets** to manage or export saved features.
 
 ## Test a ChatGPT connection
 

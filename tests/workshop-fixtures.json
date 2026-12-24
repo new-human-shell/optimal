@@ -1,0 +1,949 @@
+{
+  "Scorekeeper": {
+    "place": "home",
+    "title": "Scorekeeper",
+    "blocks": [
+      {
+        "type": "program",
+        "key": "game",
+        "init": {
+          "left": "Blue",
+          "right": "Gold",
+          "rounds": [],
+          "editing": false
+        },
+        "view": [
+          {
+            "type": "check",
+            "key": "editing",
+            "label": "Rename teams"
+          },
+          {
+            "type": "group",
+            "show": "$editing",
+            "view": [
+              {
+                "type": "input",
+                "label": "Team A",
+                "key": "left"
+              },
+              {
+                "type": "input",
+                "label": "Team B",
+                "key": "right"
+              }
+            ]
+          },
+          {
+            "type": "heading",
+            "size": 23,
+            "text": [
+              "cat",
+              "$left",
+              "  ",
+              [
+                "len",
+                [
+                  "filter",
+                  "$rounds",
+                  [
+                    "=",
+                    "$item",
+                    1
+                  ]
+                ]
+              ],
+              "  ·  ",
+              [
+                "len",
+                [
+                  "filter",
+                  "$rounds",
+                  [
+                    "=",
+                    "$item",
+                    -1
+                  ]
+                ]
+              ],
+              "  ",
+              "$right"
+            ]
+          },
+          {
+            "type": "text",
+            "text": [
+              "if",
+              [
+                "=",
+                [
+                  "sum",
+                  "$rounds"
+                ],
+                0
+              ],
+              "Tie",
+              [
+                "cat",
+                [
+                  "if",
+                  [
+                    ">",
+                    [
+                      "sum",
+                      "$rounds"
+                    ],
+                    0
+                  ],
+                  "$left",
+                  "$right"
+                ],
+                " leads"
+              ]
+            ]
+          },
+          {
+            "type": "row",
+            "view": [
+              {
+                "type": "button",
+                "label": [
+                  "cat",
+                  "+1 ",
+                  "$left"
+                ],
+                "set": {
+                  "rounds": [
+                    "append",
+                    "$rounds",
+                    1
+                  ]
+                }
+              },
+              {
+                "type": "button",
+                "label": [
+                  "cat",
+                  "+1 ",
+                  "$right"
+                ],
+                "set": {
+                  "rounds": [
+                    "append",
+                    "$rounds",
+                    -1
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "type": "button",
+            "label": "Undo round",
+            "show": [
+              "len",
+              "$rounds"
+            ],
+            "set": {
+              "rounds": [
+                "slice",
+                "$rounds",
+                0,
+                -1
+              ]
+            }
+          },
+          {
+            "type": "each",
+            "items": [
+              "slice",
+              "$rounds",
+              -5,
+              400
+            ],
+            "view": [
+              {
+                "type": "text",
+                "text": [
+                  "cat",
+                  "• ",
+                  [
+                    "if",
+                    [
+                      "=",
+                      "$item",
+                      1
+                    ],
+                    "$left",
+                    "$right"
+                  ]
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "Sample budget": {
+    "title": "Sample budget",
+    "place": "home",
+    "blocks": [
+      {
+        "type": "number",
+        "key": "copies",
+        "label": "Copies",
+        "start": 1
+      },
+      {
+        "type": "number",
+        "key": "price",
+        "label": "Price per m²",
+        "start": 20
+      },
+      {
+        "type": "value",
+        "label": "Finished area",
+        "unit": "m²",
+        "expr": [
+          "/",
+          [
+            "*",
+            [
+              "*",
+              "width",
+              "length"
+            ],
+            "copies"
+          ],
+          10000
+        ]
+      },
+      {
+        "type": "value",
+        "label": "Estimated cloth cost",
+        "unit": "USD",
+        "expr": [
+          "/",
+          [
+            "round",
+            [
+              "/",
+              [
+                "*",
+                [
+                  "*",
+                  "price",
+                  "copies"
+                ],
+                [
+                  "*",
+                  "width",
+                  "length"
+                ]
+              ],
+              100
+            ]
+          ],
+          100
+        ]
+      },
+      {
+        "type": "text",
+        "text": "Excludes waste, finishing and delivery."
+      },
+      {
+        "type": "button",
+        "label": "Edit dimensions",
+        "action": "details",
+        "args": {}
+      }
+    ]
+  },
+  "Cut planner": {
+    "title": "Cut planner",
+    "place": "home",
+    "blocks": [
+      {
+        "type": "program",
+        "key": "roll",
+        "init": {
+          "cuts": "180, 460"
+        },
+        "functions": {
+          "pieces": {
+            "params": [],
+            "body": [
+              "map",
+              [
+                "split",
+                "$cuts",
+                ","
+              ],
+              [
+                "number",
+                [
+                  "trim",
+                  "$item"
+                ]
+              ]
+            ]
+          },
+          "valid": {
+            "params": [],
+            "body": [
+              "let",
+              "sizes",
+              [
+                "call",
+                "pieces"
+              ],
+              [
+                "and",
+                [
+                  "<=",
+                  [
+                    "len",
+                    "$sizes"
+                  ],
+                  32
+                ],
+                [
+                  "=",
+                  [
+                    "len",
+                    [
+                      "filter",
+                      "$sizes",
+                      [
+                        "or",
+                        [
+                          "<=",
+                          "$item",
+                          0
+                        ],
+                        [
+                          ">",
+                          "$item",
+                          100000
+                        ]
+                      ]
+                    ]
+                  ],
+                  0
+                ]
+              ]
+            ]
+          },
+          "counts": {
+            "params": [],
+            "body": [
+              "map",
+              [
+                "call",
+                "pieces"
+              ],
+              [
+                "ceil",
+                [
+                  "/",
+                  [
+                    "*",
+                    10,
+                    "$item"
+                  ],
+                  "$mmH"
+                ]
+              ]
+            ]
+          },
+          "cm": {
+            "params": [
+              "repeats"
+            ],
+            "body": [
+              "/",
+              [
+                "round",
+                [
+                  "*",
+                  [
+                    "*",
+                    "$repeats",
+                    "$mmH"
+                  ],
+                  10
+                ]
+              ],
+              100
+            ]
+          },
+          "total": {
+            "params": [],
+            "body": [
+              "call",
+              "cm",
+              [
+                "reduce",
+                [
+                  "call",
+                  "counts"
+                ],
+                0,
+                [
+                  "+",
+                  "$acc",
+                  "$item"
+                ]
+              ]
+            ]
+          }
+        },
+        "view": [
+          {
+            "type": "input",
+            "key": "cuts",
+            "label": "Lengths in cm, separated by commas"
+          },
+          {
+            "type": "text",
+            "show": [
+              "not",
+              [
+                "call",
+                "valid"
+              ]
+            ],
+            "text": "Enter 1–32 positive lengths up to 100,000 cm each."
+          },
+          {
+            "type": "group",
+            "show": [
+              "call",
+              "valid"
+            ],
+            "view": [
+              {
+                "type": "heading",
+                "text": [
+                  "cat",
+                  [
+                    "call",
+                    "total"
+                  ],
+                  " cm total"
+                ]
+              },
+              {
+                "type": "text",
+                "text": [
+                  "cat",
+                  "Full repeats of ",
+                  [
+                    "/",
+                    "$mmH",
+                    10
+                  ],
+                  " cm. Add allowances to your input lengths."
+                ]
+              },
+              {
+                "type": "each",
+                "items": [
+                  "scan",
+                  [
+                    "call",
+                    "counts"
+                  ],
+                  0,
+                  [
+                    "+",
+                    "$acc",
+                    "$item"
+                  ]
+                ],
+                "view": [
+                  {
+                    "type": "text",
+                    "text": [
+                      "cat",
+                      "Cut ",
+                      [
+                        "+",
+                        1,
+                        "$index"
+                      ],
+                      " at ",
+                      [
+                        "call",
+                        "cm",
+                        "$item"
+                      ],
+                      " cm"
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "button",
+                "label": "Set project length",
+                "disabled": [
+                  "or",
+                  [
+                    "<",
+                    [
+                      "call",
+                      "total"
+                    ],
+                    1
+                  ],
+                  [
+                    ">",
+                    [
+                      "call",
+                      "total"
+                    ],
+                    100000
+                  ]
+                ],
+                "changes": [
+                  {
+                    "op": "brief",
+                    "length": [
+                      "call",
+                      "total"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "Pine scarf": {
+    "title": "Pine scarf",
+    "changes": [
+      {
+        "op": "brief",
+        "product": "Scarf",
+        "width": 35,
+        "length": 180,
+        "gsm": 160
+      },
+      {
+        "op": "repeat",
+        "mmW": 175,
+        "mmH": 175,
+        "endsPerCm": 32,
+        "picksPerCm": 24,
+        "maxFloat": 5
+      },
+      {
+        "op": "layout",
+        "layout": "mirror"
+      },
+      {
+        "op": "yarns",
+        "warp": "#164C42",
+        "weft": "#FFC598",
+        "warpSpec": "Pine",
+        "weftSpec": "Peach"
+      },
+      {
+        "op": "region",
+        "region": 1,
+        "color": "#164C42",
+        "weave": "3/1 twill"
+      }
+    ]
+  },
+  "Twill studio": {
+    "title": "Twill studio",
+    "place": "weave",
+    "blocks": [
+      {
+        "type": "program",
+        "key": "twill",
+        "init": {
+          "zone": 1,
+          "over": 3,
+          "under": 2,
+          "reverse": false
+        },
+        "functions": {
+          "size": {
+            "params": [],
+            "body": [
+              "+",
+              "$over",
+              "$under"
+            ]
+          },
+          "valid": {
+            "params": [],
+            "body": [
+              "and",
+              [
+                "<=",
+                [
+                  "call",
+                  "size"
+                ],
+                16
+              ],
+              [
+                "=",
+                3,
+                [
+                  "len",
+                  [
+                    "filter",
+                    [
+                      "list",
+                      "$zone",
+                      "$over",
+                      "$under"
+                    ],
+                    [
+                      "and",
+                      [
+                        ">",
+                        "$item",
+                        0
+                      ],
+                      [
+                        "=",
+                        [
+                          "round",
+                          "$item"
+                        ],
+                        "$item"
+                      ]
+                    ]
+                  ]
+                ]
+              ]
+            ]
+          }
+        },
+        "view": [
+          {
+            "type": "number",
+            "label": "Artwork region",
+            "key": "zone"
+          },
+          {
+            "type": "number",
+            "label": "Warp over",
+            "key": "over"
+          },
+          {
+            "type": "number",
+            "label": "Warp under",
+            "key": "under"
+          },
+          {
+            "type": "check",
+            "label": "Reverse diagonal",
+            "key": "reverse"
+          },
+          {
+            "type": "text",
+            "show": [
+              "not",
+              [
+                "call",
+                "valid"
+              ]
+            ],
+            "text": "Use positive whole numbers. Over plus under can be at most 16."
+          },
+          {
+            "type": "text",
+            "show": [
+              ">",
+              "$zone",
+              "$regions"
+            ],
+            "text": [
+              "cat",
+              "This drawing has ",
+              "$regions",
+              " regions."
+            ]
+          },
+          {
+            "type": "button",
+            "label": [
+              "cat",
+              "$over",
+              "/",
+              "$under",
+              " twill"
+            ],
+            "disabled": [
+              "or",
+              [
+                "not",
+                [
+                  "call",
+                  "valid"
+                ]
+              ],
+              [
+                ">",
+                "$zone",
+                "$regions"
+              ]
+            ],
+            "changes": [
+              {
+                "op": "region",
+                "region": "$zone",
+                "draft": {
+                  "size": [
+                    "call",
+                    "size"
+                  ],
+                  "expr": [
+                    "list",
+                    "<",
+                    [
+                      "list",
+                      "%",
+                      [
+                        "list",
+                        [
+                          "if",
+                          "$reverse",
+                          "-",
+                          "+"
+                        ],
+                        "x",
+                        "y"
+                      ],
+                      [
+                        "call",
+                        "size"
+                      ]
+                    ],
+                    "$over"
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "My studio controls": {
+    "title": "My studio controls",
+    "place": "home",
+    "ui": [
+      {
+        "target": "agent",
+        "when": "connected",
+        "title": "My studio",
+        "subtitle": "Talk to agent",
+        "color": "#FFFFFF",
+        "size": 16,
+        "subtitleSize": 11,
+        "background": "#185F50"
+      },
+      {
+        "target": "Draw",
+        "title": "Sketch",
+        "subtitle": "Edit",
+        "font": "serif"
+      },
+      {
+        "target": "yarn",
+        "title": "Colors",
+        "subtitle": "Choose yarns",
+        "background": "#D9EBDF",
+        "color": "#185F50",
+        "radius": 12,
+        "padding": 8
+      }
+    ],
+    "blocks": []
+  },
+  "Ripple": {
+    "title": "Ripple",
+    "changes": [
+      {
+        "op": "pattern",
+        "w": 512,
+        "h": 512,
+        "expr": [
+          "sample",
+          [
+            "+",
+            "x",
+            [
+              "round",
+              [
+                "*",
+                [
+                  "/",
+                  "w",
+                  12
+                ],
+                [
+                  "sin",
+                  [
+                    "*",
+                    12.566370614359172,
+                    [
+                      "/",
+                      "y",
+                      "h"
+                    ]
+                  ]
+                ]
+              ]
+            ]
+          ],
+          "y"
+        ]
+      }
+    ]
+  },
+  "Diamond lattice": {
+    "title": "Diamond lattice",
+    "changes": [
+      {
+        "op": "pattern",
+        "w": 96,
+        "h": 96,
+        "palette": [
+          "#193354",
+          "#987E54",
+          "#E7C977"
+        ],
+        "expr": [
+          "if",
+          [
+            "<",
+            [
+              "+",
+              [
+                "abs",
+                [
+                  "-",
+                  "x",
+                  47.5
+                ]
+              ],
+              [
+                "abs",
+                [
+                  "-",
+                  "y",
+                  47.5
+                ]
+              ]
+            ],
+            28
+          ],
+          1,
+          [
+            "if",
+            [
+              "<",
+              [
+                "+",
+                [
+                  "abs",
+                  [
+                    "-",
+                    "x",
+                    47.5
+                  ]
+                ],
+                [
+                  "abs",
+                  [
+                    "-",
+                    "y",
+                    47.5
+                  ]
+                ]
+              ],
+              32
+            ],
+            3,
+            [
+              "if",
+              [
+                "<",
+                [
+                  "+",
+                  [
+                    "abs",
+                    [
+                      "-",
+                      "x",
+                      47.5
+                    ]
+                  ],
+                  [
+                    "abs",
+                    [
+                      "-",
+                      "y",
+                      47.5
+                    ]
+                  ]
+                ],
+                48
+              ],
+              2,
+              3
+            ]
+          ]
+        ]
+      },
+      {
+        "op": "region",
+        "region": 2,
+        "draft": {
+          "size": 8,
+          "expr": [
+            "<",
+            [
+              "%",
+              [
+                "+",
+                [
+                  "min",
+                  "x",
+                  [
+                    "-",
+                    8,
+                    "x"
+                  ]
+                ],
+                "y"
+              ],
+              4
+            ],
+            2
+          ]
+        }
+      }
+    ]
+  },
+  "Pocket study": {
+    "title": "Pocket study",
+    "changes": [
+      {
+        "op": "structure",
+        "kind": "pocket"
+      }
+    ]
+  }
+}

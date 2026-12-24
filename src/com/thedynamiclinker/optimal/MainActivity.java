@@ -46,6 +46,7 @@ public final class MainActivity extends Activity {
             | Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
     private static final int CREAM = 0xfff7f3e8;
     private WebView web;
+    private org.yhwh.runtime.NativeCapabilities capabilities;
     private FolderStream folders;
     private ChatAssistant assistant;
     private Bridge bridge;
@@ -107,6 +108,7 @@ public final class MainActivity extends Activity {
         folders=new FolderStream(this,web);
         web.addJavascriptInterface(folders,"FolderStream");
         DeviceTools.install(this,web);
+        capabilities=org.yhwh.runtime.NativeCapabilities.install(this,web,LocalAssets.HOME);
         root.addView(web, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
         if (Build.VERSION.SDK_INT >= 33) {
@@ -313,6 +315,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if(capabilities!=null&&capabilities.onActivityResult(request,result,data))return;
         if(folders!=null)folders.result(request,result,data);
         Uri uri = result == RESULT_OK && data != null ? data.getData() : null;
         if (request == CAMERA && capture != null) {
@@ -455,7 +458,13 @@ public final class MainActivity extends Activity {
         runOnUiThread(() -> Toast.makeText(getApplicationContext(), message, Toast.LENGTH_SHORT).show());
     }
 
+    @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results) {
+        super.onRequestPermissionsResult(request,permissions,results);
+        if(capabilities!=null)capabilities.onRequestPermissionsResult(request,permissions,results);
+    }
+
     @Override protected void onDestroy() {
+        if(capabilities!=null)capabilities.close();
         if (pendingImage != null) pendingImage.delete();
         if (fileCallback != null) fileCallback.onReceiveValue(null);
         web.removeJavascriptInterface("Native");

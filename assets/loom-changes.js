@@ -97,8 +97,8 @@ const LoomChanges=(()=>{
     p.art={w,h,a,palette:palette.slice()};
   }
   const instructions=[
-    'To draw or remap actual textile artwork, put ONE pattern first in changes. Example {"op":"pattern","w":128,"h":128,"palette":["#203040","#BF9440"],"expr":["+",1,["%",["+",["floor",["/","x",16]],["floor",["/","y",16]]],2]]}. w,h pixels default to current; prefer 64–512 for new tiles. Omit palette to preserve existing regions and bindings. Supplying 1–8 colors replaces the palette and resets bindings to defaults, then region ops may customize. Return 1-based region per pixel. Origin top left. src is original region here; ["sample",x,y] reads original region at wrapped coordinates floored on this new grid. A pattern resets manual lifts.',
-    'For custom generated weave, region may use draft instead of rows/weave. Example {"op":"region","region":1,"draft":{"size":5,"expr":["<",["%",["+", "x",["*",2,"y"]],5],3]}}. size 1..16. Return 0 or 1 per crossing. Origin bottom left, x=end, y=pick. No src or sample in drafts.',
+    "To draw or remap actual textile artwork, put ONE pattern first in changes. w,h pixels default to current; prefer 64–512 for new tiles. Omit palette to preserve existing regions and bindings. Supplying 1–8 colors replaces the palette and resets bindings to defaults, then region ops may customize. Return 1-based region per pixel. Origin top left. src is original region here; [\"sample\",x,y] reads original region at wrapped coordinates floored on this new grid. A pattern resets manual lifts.",
+    "For custom generated weave, region may use draft instead of rows/weave. size 1..16. Return 0 or 1 per crossing. Origin bottom left, x=end, y=pick. No src or sample in drafts.",
     'Inside pattern/draft expr only: zero-based x,y; w,h are grid dimensions. Numeric prefix arrays. Unary abs floor ceil round sin cos (radians) sqrt not. Binary + - * / % (positive modulo) min max hypot = != < > <= >= and or. Comparisons return 1 or 0. ["if",test,yes,no] evaluates just one branch. Up to 192 nodes, depth 20, nodes*w*h <=36 million, absolute values <=1e12.'
   ].join('\n');
   const ranges={

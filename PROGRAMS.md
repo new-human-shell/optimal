@@ -22,7 +22,7 @@ A button can use a single simultaneous set or an ordered array of steps. For bou
 
 ## Cut planner
 
-Open **Agent workshop → Try offline → Cut planner**. With a 35 cm repeat, requested cuts of 180 and 460 cm need six and fourteen repeats. The planner shows the two marks at 210 and 700 cm along the roll. Each requested length should already include any finishing allowance.
+A custom cut planner can round lengths to repeats. With a 35 cm repeat, requested cuts of 180 and 460 cm need six and fourteen repeats. The planner shows the two marks at 210 and 700 cm along the roll. Each requested length should already include any finishing allowance.
 
 Add the tool to Design. Change the lengths, then tap **Preview · Set project length**. Check the old length and the proposed one. **Cancel** keeps the original project. **Apply to project** changes it. Use the editor’s top Undo arrow to reverse the edit. Changing the repeat will update the tool’s calculations.
 
