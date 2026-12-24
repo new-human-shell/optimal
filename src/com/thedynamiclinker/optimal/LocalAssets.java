@@ -19,6 +19,11 @@ import java.util.Map;
 
 /** The HTTPS origin is virtual. All of its resources come from the installed APK. */
 final class LocalAssets extends WebViewClient {
+    @Override public void onPageFinished(WebView view,String url){
+        super.onPageFinished(view,url);
+        org.yhwh.surface.FeatureSurfaceProvider.navigation(view,url,HOME);
+        org.yhwh.surface.FeatureSurfaceProvider.documentReady(view);
+    }
     @Override public void onPageStarted(WebView view,String url,android.graphics.Bitmap icon){
         org.yhwh.surface.FeatureSurfaceProvider.navigation(view,url,HOME);
         super.onPageStarted(view,url,icon);
