@@ -1,11 +1,8 @@
-# Optimal 1.7.1
+# Optimal 1.7.2
 
 ### Add a tool from chat
 
-Open the workshop to request a new tool. Try **Video shelf** to list MP4 files in a folder and its subfolders. A folder picker opens only when you tap the button. File names stay on this device. Reopen a file with its Android viewer. Stop a running search at any time.
-
-**Test a feature** asks the selected ChatGPT model to build a counter. It can use credits. A successful test installs the tool, runs it and checks the saved value. Use Undo or restore a previous version. The workshop keeps up to ten local versions, subject to available storage. The test does not determine which balance paid for a request.
-
+Describe a change and choose **Apply with ChatGPT**. The app checks the returned tool, saves it on this device and keeps the earlier version in **My snippets**. To inspect the tool before installing it, choose **Preview first**. You can edit the tool later or undo an update. Each ChatGPT request may use credits. File lists use a folder you choose and stay on the device.
 
 Optimal turns a drawing into a request for a woven sample. The default project is a 70 × 460 cm cotton wrap. The editor and six-step guide run on the phone. All size, yarn and draft choices remain provisional until a mill reviews them.
 
