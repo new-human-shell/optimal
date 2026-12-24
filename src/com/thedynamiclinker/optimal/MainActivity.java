@@ -44,6 +44,7 @@ public final class MainActivity extends Activity {
             | Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
     private static final int CREAM = 0xfff7f3e8;
     private WebView web;
+    private FolderStream folders;
     private ChatAssistant assistant;
     private Bridge bridge;
     private ValueCallback<Uri[]> fileCallback;
@@ -101,6 +102,8 @@ public final class MainActivity extends Activity {
         web.addJavascriptInterface(bridge, "Native");
         assistant = ChatAssistant.attach(this, web);
         web.addJavascriptInterface(assistant, "Plan");
+        folders=new FolderStream(this,web);
+        web.addJavascriptInterface(folders,"FolderStream");
         root.addView(web, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
         if (Build.VERSION.SDK_INT >= 33) {
@@ -286,6 +289,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if(folders!=null)folders.result(request,result,data);
         Uri uri = result == RESULT_OK && data != null ? data.getData() : null;
         if (request == CAMERA && capture != null) {
             File shot = capture;
@@ -428,6 +432,8 @@ public final class MainActivity extends Activity {
         if (fileCallback != null) fileCallback.onReceiveValue(null);
         web.removeJavascriptInterface("Native");
         web.removeJavascriptInterface("Plan");
+        web.removeJavascriptInterface("FolderStream");
+        if(folders!=null)folders.close();
         assistant.detach(this);
         if (web.getParent() instanceof ViewGroup) ((ViewGroup) web.getParent()).removeView(web);
         web.destroy();
