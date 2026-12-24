@@ -410,15 +410,40 @@ const Mini=(()=>{
       changes:[{op:'brief',length:['call','total']}]}
     ]}
    ]}]}};
+ // Keep a resumable cursor in the saved list. Each press advances no more
+ // than seven days and stops exactly at the requested distance.
+ const trail={ask:'Plan a walk in weekly stages with rest days. Remember the last day when I close the app.',
+  tool:{place:'home',title:'Trail planner',blocks:[{type:'program',key:'walk',
+   init:{target:105,days:[]},
+   functions:{
+    distance:{params:[],body:['reduce','$days',0,['+','$acc','$item']]},
+    remaining:{params:[],body:['-','$target',['call','distance']]},
+    leg:{params:['day'],body:['let','week',['list',6,9,0,12,8,5,0],
+     ['min',['call','remaining'],['at','$week',['%','$day',7]]]]},
+    valid:{params:[],body:['and',['>=','$target',1],['<=','$target',1400]]}
+   },
+   view:[
+    {type:'number',key:'target',label:'Route length in km',show:['not',['len','$days']]},
+    {type:'text',text:'Walk 6, 9, 0, 12, 8, 5 and 0 km each week. Zero means a rest day.'},
+    {type:'text',text:'Choose a route from 1 to 1,400 km.',show:['not',['call','valid']]},
+    {type:'heading',text:['cat','Day ',['len','$days'],' · ',['call','distance'],' / ','$target',' km']},
+    {type:'bars',label:'Distance covered by day',show:['len','$days'],
+     values:['scan','$days',0,['+','$acc','$item']]},
+    {type:'text',text:'Route complete',show:['=',['call','remaining'],0]},
+    {type:'button',label:['if',['len','$days'],'Resume for one week','Run one week'],
+     show:['and',['call','valid'],['>',['call','remaining'],0]],repeat:7,until:['<=',['call','remaining'],0],
+     set:{days:['append','$days',['call','leg',['len','$days']]]}},
+    {type:'button',label:'Start over',show:['len','$days'],set:{days:['list']}}
+   ]}]}};
  const instructions=[
   'For NEW functionality that needs multiple steps, records, history, screens or string logic, prefer a program block inside blocks. Do not simulate existing native actions with a program. Example {"title":"Tracker","place":"home","blocks":[{"type":"program","key":"app","init":{"entry":"","names":[]},"view":[{"type":"input","label":"Name","key":"entry"},{"type":"button","label":"Add","set":{"names":["append","$names","$entry"],"entry":""}},{"type":"each","items":"$names","view":[{"type":"text","text":"$item"},{"type":"button","label":"Remove","set":{"names":["remove","$names","$index"]}}]}]}]}.',
   'Each program has isolated persistent init fields (numbers, booleans, text, arrays, records). Declare every variable. Identifiers start with a letter, letters/digits/_ up to 32, except index/item/step. view is a list of {type,...} nodes. Every node allows show:expr, size:10..52, color/background:#RRGGBB. text/heading need text:expr. input,number,check,choice need label:expr and key bound to string, number, boolean, string respectively. choice also needs choices:string[]. group or row takes view. each takes items:expr and view using $item,$index. meter needs label,value,max. bars needs label,values (numeric list).',
-  'button needs label:expr and set:{key:expr,...} (simultaneous update) OR steps:[{key:expr,...},...] (sequential). Optional disabled:expr, repeat:expr up to 512 and until:expr checked before each iteration, $step starts at 0. Use a page variable and groups with show to navigate. No native calls in programs. Programs run locally.',
+  'button needs label:expr and set:{key:expr,...} (simultaneous update) OR steps:[{key:expr,...},...] (sequential). Optional disabled:expr, repeat:expr up to 512 and until:expr checked before each iteration, $step starts at 0. Use a page variable and groups with show to navigate. No native calls in programs. Programs run locally. For long tasks, keep a cursor in init and resume a bounded batch on each tap. Stay within 36,000 operations per click.',
   'Program expressions ONLY use "$key" for variables or available numeric metrics, other strings are literal. Numbers, booleans and record objects are expressions. Arrays mean prefix operations with argument counts '+JSON.stringify(arity)+'. -1 means variadic. cat concatenates text, list constructs arrays, get(record,field), at(list,index), put(record,field,value), append(list,value), remove(list,index), replace(list,index,value), slice(list,start,end), filter/map(list,expr) with $item and $index, range(n), now in ms. Keep field types stable. Use ["list"] to reset an array. Max 400 stored rows, use slice for long views.',
   'Inside a program, optional functions:{"double":{"params":["x"],"body":["*",2,"$x"]}} declares up to 16 non-recursive formulas with 0–8 distinct parameters. ["call","double",3] returns 6. Functions see only parameters, init fields and metrics; pass row variables explicitly. ["let","x",value,body] binds $x inside body. ["reduce",list,seed,expr] folds using $acc, $item and $index. ["scan",list,seed,expr] returns all running results excluding seed. Example ["scan",["list",2,3],0,["+","$acc","$item"]] gives [2,5].',
   'For a reusable textile tool, a program button may use changes INSTEAD of set/steps (no repeat or until). Example {"type":"button","label":"Resize","changes":[{"op":"brief","length":["call","double","$length"]}]}. Choose 1–32 project operations as below. Each op must be a fixed name. Every other field is a program expression. Use ["list",1,2] for array values and ["literal",["+", "x","y"]] for a literal pixel formula. Runs offline and requires a separate preview and confirmation per tap.'
  ].join('\n');
- return {validate,bind,restore,example,planner,instructions};
+ return {validate,bind,restore,example,trail,planner,instructions};
 })();
 /* end mini-programs */
 function validate(t){
@@ -541,22 +566,114 @@ function merged(all){
   for(const i of all)if(i.enabled&&i.tool.options)Object.assign(values,i.tool.options);
   return values;
 }
+// Keep the previous bundle in the original undo slot for older installations.
+// Extra snapshots are device-local, bounded and excluded from prompts and exports.
+let versions=[];
+function loadVersions(){
+  try{
+    const old=localStorage.getItem(key+'.undo');
+    if(old){
+      undo=decode(old);
+      versions=[{at:0,saved:undo}];
+    }
+    const raw=localStorage.getItem(key+'.versions');
+    if(!raw||bytes(raw)>900000)return;
+    const data=JSON.parse(raw);
+    if(!Array.isArray(data?.older))return;
+    if(undo&&Number.isSafeInteger(data.at))versions[0].at=data.at;
+    for(const v of data.older.slice(0,9)){
+      try{
+        if(Number.isSafeInteger(v.at))versions.push({at:v.at,saved:decode(JSON.stringify(v.bundle))});
+      }catch{} // A bad snapshot cannot make other versions inaccessible.
+    }
+  }catch{} // A legacy undo point can still be used without the archive.
+}
+function checkpoint(previous){
+  undo=previous;
+  versions.unshift({at:Date.now(),saved:previous});
+  const archive={at:versions[0].at,older:[]};
+  let remaining=899900;
+  for(const v of versions.slice(1,10)){
+    const raw=pack(v.saved);
+    remaining-=bytes(raw)+50;
+    if(remaining<0)break;
+    archive.older.push({at:v.at,bundle:JSON.parse(raw)});
+  }
+  // If the phone is low on storage, retain the newest versions that fit.
+  for(;;){
+    try{
+      localStorage.setItem(key+'.versions',JSON.stringify(archive));
+      break;
+    }catch{
+      if(!archive.older.length){
+        try{localStorage.removeItem(key+'.versions')}catch{}
+        break;
+      }
+      archive.older.pop();
+    }
+  }
+  versions.length=1+archive.older.length;
+}
+function showVersions(){
+  const box=$('versions');
+  box.hidden=!versions.length;
+  box.replaceChildren(E('summary','Version history ('+versions.length+')'));
+  if(box.hidden)return;
+  box.append(E('p','Up to 10 previous snippet sets and their saved values are kept on this device. Restore replaces the whole set. You can undo it.'));
+  versions.forEach(({at,saved},n)=>{
+    const row=E('div',null,'ws-entry'),line=E('div',null,'ws-line');
+    const label=at?new Date(at).toLocaleString():'Previous version';
+    const names=saved.slice(0,4).map(i=>i.tool.title+(i.enabled?'':' (off)')).join(' · ');
+    const restore=B('Restore',safe(()=>{
+      if(pending==='extend')return;
+      const restored=decode(pack(saved));
+      clearProposal();importing=restored;
+      $('restore').hidden=false;
+      $('restore').scrollIntoView({block:'nearest'});
+      $('import-note').textContent='Restore '+label+'? This replaces your current snippets and their saved values with '+saved.length+' from this version. '+names;
+    }));
+    restore.setAttribute('aria-label','Restore version '+(n+1)+' · '+label);
+    line.append(E('small',label),restore);
+    row.append(line,E('p',saved.length?(names+(saved.length>4?' …':'')):'No snippets'));
+    box.append(row);
+  });
+  const clear=B('Clear history',()=>{
+    if(pending==='extend')return;
+    const confirm=E('div',null,'ws-line');
+    confirm.append(E('small','Remove all previous versions and Undo? Current snippets stay.'),
+      B('Clear',safe(()=>{
+        if(pending==='extend')return;
+        localStorage.removeItem(key+'.versions');
+        localStorage.removeItem(key+'.undo');
+        versions=[];undo=null;importing=null;manage();tell('Version history cleared.');
+      })),B('Cancel',()=>confirm.replaceWith(clear)));
+    clear.replaceWith(confirm);
+  },'ws-link');
+  box.append(clear);
+}
 function transact(next,history=true){
   check(!loadProblem,'Resolve the stored bundle first.');
   const raw=pack(next);
   check(next.length<=150&&bytes(raw)<=1450000,'Out of snippet space. Export and remove unused snippets first.');
   const old=pack(items);
-  if(history)try{localStorage.setItem(key+'.undo',old)}catch{throw Error('No room to save an undo point.')}
+  let previousUndo;
+  if(history)try{
+    previousUndo=localStorage.getItem(key+'.undo');
+    localStorage.setItem(key+'.undo',old);
+  }catch{throw Error('No room to save an undo point. Clear history or free up space.')}
   try{
     localStorage.setItem(key,raw);
     check(localStorage.getItem(key)===raw,'Could not verify saved settings.');
     if(history&&cfg.apply)check(cfg.apply(merged(next))!==false,'This app could not save the new settings.');
   }catch(e){
     try{localStorage.setItem(key,old);if(cfg.apply)cfg.apply(merged(items))}catch{}
-    if(history)undo=items;
+    if(history)try{
+      if(previousUndo==null)localStorage.removeItem(key+'.undo');
+      else localStorage.setItem(key+'.undo',previousUndo);
+    }catch{}
     throw Error('Could not save. Check storage or try a smaller change.');
   }
-  if(history)undo=items;
+  if(history)checkpoint(items);
   items=next;
 }
 function E(tag,text,cl){
@@ -806,7 +923,56 @@ function showReceipt(result){
   $('receipt').hidden=false;
   $('receipt').scrollIntoView({block:'nearest'});
 }
+// Send an isolated programming exercise through the same model and installer
+// used for real tools. Never include a draft, saved values, email or app data.
+let featureTest=null;
+function testFeature(){
+  if(!online||pending||!$('model').value||loadProblem)return;
+  const random=crypto.getRandomValues(new Uint32Array(2)),a=2+random[0]%13,b=1+random[1]%9;
+  const title='Counter '+id().slice(0,8),step=a+b;
+  const request={title,a,b};
+  featureTest={title,step,selected,model:$('model').value};
+  $('feature-result').hidden=true;
+  clearReceipt();
+  command('extend',{model:featureTest.model,input:JSON.stringify(request),
+    instructions:'Build a JSON counter. Return only JSON. Replace TITLE with the exact title in the input. Replace STEP with the integer sum of a and b, not a string or an expression. Use exactly this structure: {"title":"TITLE","place":"home","blocks":[{"type":"program","key":"count","init":{"n":0},"view":[{"type":"text","text":"$n"},{"type":"button","label":"Add","set":{"n":["+","$n",STEP]}}]}]}'});
+  if(pending!=='extend')featureTest=null;
+}
+function verifyFeature(tool,test){
+  const {title,step,model}=test;
+  const expected={title,place:'home',blocks:[{type:'program',key:'count',init:{n:0},
+    view:[{type:'text',text:'$n'},{type:'button',label:'Add',set:{n:['+','$n',step]}}]}]};
+  // Reject extra fields and actions before rendering, regardless of JSON key order.
+  function matches(a,b){
+    return a===b||a!=null&&b!=null&&typeof a==='object'&&typeof b==='object'&&
+      Array.isArray(a)===Array.isArray(b)&&Object.keys(a).length===Object.keys(b).length&&
+      Object.keys(b).every(k=>own(a,k)&&matches(a[k],b[k]));
+  }
+  check(online&&test.selected===selected&&matches(tool,expected),'The test reply did not match the requested counter.');
+  const item={id:id(),enabled:true,tool:validate(tool),states:{}};
+  const view=card(item,true);
+  view.querySelector('.program-view button').click();
+  check(view.querySelector('.program-view').firstElementChild.textContent===String(step),'The button did not work.');
+  const before=items;
+  transact([...items,item]);
+  try{
+    // Exercise the real non-preview save path and decode the persisted result.
+    card(item).querySelector('.program-view button').click();
+    const saved=decode(localStorage.getItem(key)).find(v=>v.id===item.id);
+    check(saved&&dataFor(saved).count.n===step,'The value did not survive a read back.');
+    refresh();manage();
+  }catch(e){
+    transact(before,false);refresh();manage();throw e;
+  }
+  $('account-box').open=true;
+  const result=$('feature-result');
+  result.textContent='Feature verified · '+model+' · '+title+' was installed, ran and saved '+step+'. Close this panel to try it. Undo removes it. Billing source unknown.';
+  result.dataset.result='passed';result.hidden=false;
+  result.scrollIntoView({block:'nearest'});
+}
 function command(op,payload={}){
+  if(op!=='extend')featureTest=null;
+  if(dialog&&$('feature-result')&&op!=='usage')$('feature-result').hidden=true;
   if(!window.Plan||pending&&op!=='cancel')return;
   if(['checkPlan','status','login','signOut','select','textModels'].includes(op))clearReceipt();
   pending=op;
@@ -818,7 +984,7 @@ function command(op,payload={}){
 }
 function controls(){
   const busy=!!pending;
-  for(const b of dialog.querySelectorAll('#ws-install,#ws-examples button,#ws-check,#ws-discard,#ws-new,#ws-export,#ws-import,#ws-keep,#ws-replace,#ws-items button,#ws-items input,#ws-ask,#ws-json'))b.disabled=pending==='extend'||(b.dataset.edge==='1');
+  for(const b of dialog.querySelectorAll('#ws-install,#ws-examples button,#ws-check,#ws-discard,#ws-new,#ws-export,#ws-import,#ws-keep,#ws-replace,#ws-versions button,#ws-items button,#ws-items input,#ws-ask,#ws-json'))b.disabled=pending==='extend'||(b.dataset.edge==='1');
   $('undo').disabled=pending==='extend'||!undo;
   $('reset').disabled=pending==='extend'||!items.length;
   for(const el of dialog.querySelectorAll('[data-net]'))el.disabled=busy;
@@ -842,6 +1008,8 @@ function receive({detail:d}){
   if(!dialog?.open||!d)return;
   if(d.type==='progress'){if(pending==='login')$('status').textContent=d.message;return}
   if(!pending||d.type!==pending)return;
+  const testing=featureTest;
+  featureTest=null;
   pending='';
   selected=d.selected??-1;
   account=d.accounts?.[selected]||null;
@@ -860,7 +1028,7 @@ function receive({detail:d}){
   if(exceeded){
     $('account-box').open=true;
     $('credits').open=true;
-    $('retry').hidden=d.type!=='extend'||!online;
+    $('retry').hidden=!!testing||d.type!=='extend'||!online;
     $('status').textContent='ChatGPT reached a plan or app limit. Check the app limit and credit settings, then retry. No changes applied.';
     $('credits').scrollIntoView({block:'start'});
     return;
@@ -883,6 +1051,7 @@ function receive({detail:d}){
   if(d.type==='extend'){
     try{
       const response=JSON.parse(d.result.trim().replace(/^```(?:json)?\s*/i,'').replace(/```\s*$/,''));
+      if(testing){verifyFeature(response,testing);return}
       if(string(response.explanation,500)){tell(response.explanation);return}
       propose(response);
     }catch(e){tell('No changes made. '+(e instanceof SyntaxError?'The response was incomplete.':e.message)+' Try simplifying your request.')}
@@ -960,6 +1129,7 @@ function install(){
   if(box)box.scrollIntoView({block:'nearest'});
 }
 function manage(){
+  showVersions();
   const list=$('items');list.replaceChildren();
   $('count').textContent=String(items.length);
   $('undo').disabled=!undo;$('reset').disabled=!items.length;
@@ -1026,7 +1196,7 @@ function makeDialog(){
     '<div class="ws-kicker">Try offline</div><div id="ws-examples"></div>'+
     '<details id="ws-source"><summary>Edit snippet JSON</summary><textarea rows="7" id="ws-json" spellcheck="false" aria-label="Snippet JSON"></textarea><button id="ws-check">Preview JSON</button></details>'+
     '<div class="ws-line ws-sub"><strong>My snippets <span id="ws-count"></span></strong><button id="ws-new">New</button><button id="ws-undo">Undo</button></div>'+
-    '<p>Changes run in order. Later settings win. Undo restores your previous set.</p><div id="ws-items"></div>'+
+    '<p>Changes run in order. Later settings win. Undo restores your previous set.</p><details id="ws-versions" hidden></details><div id="ws-items"></div>'+
     '<div class="ws-line"><button id="ws-export">Export all</button><button id="ws-import">Import</button><button id="ws-reset">Reset</button></div>'+
     '<input type="file" id="ws-file" accept=".json,application/json" hidden>'+
     '<p>Move your snippets and their saved values to another device. Keep this file private. Sign in separately there.</p>'+
@@ -1055,7 +1225,7 @@ function makeDialog(){
   limits.append(E('summary','Use credits after plan limits'),
     E('p','In ChatGPT Settings → Usage, allow apps to use credits. Under App limits → Manage limits, set '+cfg.name+' to 100% and save. A lower app limit blocks credits.'),
     E('p','This option affects all eligible apps at 100%. Check your credit balance and automatic purchases first. Extra requests can use paid credits. If the switch is missing, your account may be ineligible.'),
-    B('Open ChatGPT Usage',()=>{if(!pending)command('usage')},'ws-primary'));
+    B('Check account and usage',()=>{if(!pending)command('usage')},'ws-primary'));
   const again=B('Retry my request',()=>{
     if(pending)return;
     if(!$('ask').value.trim()){$('ask').focus();return}
@@ -1064,6 +1234,10 @@ function makeDialog(){
   });
   again.id='ws-retry';again.hidden=true;
   limits.append(again);
+  const feature=B('Test a feature',safe(testFeature));
+  feature.id='ws-feature';feature.setAttribute('data-net','');
+  const result=E('p');result.id='ws-feature-result';result.hidden=true;result.setAttribute('role','status');
+  $('test-info').append(feature,E('p','Ask the selected model to build a counter, install it and press Add once. This can use credits. No draft or personal data is sent.'),result);
   $('account-box').append(limits);
 
   $('cancel').onclick=()=>command('cancel');
@@ -1152,7 +1326,7 @@ function setup(config){
   family=cfg.name==='Ancestral';loom=cfg.name==='Optimal';
   document.body.classList.add(family?'ws-family':'ws-loom');
   styleConfig();
-  cfg.examples.push(Mini.example);
+  cfg.examples.push(Mini.example,Mini.trail);
   if(loom)cfg.examples.push(Mini.planner);
   key='workshop.v1.'+cfg.name;
   try{
@@ -1160,7 +1334,7 @@ function setup(config){
     if(raw)items=decode(raw);
     if(cfg.apply)check(cfg.apply(merged(items))!==false);
   }catch{loadProblem='Could not open the saved snippets. Your previous file remains on this device.'}
-  try{const old=localStorage.getItem(key+'.undo');if(old)undo=decode(old)}catch{}
+  loadVersions();
   refresh();
 }
 return {setup,open,back,refresh};
