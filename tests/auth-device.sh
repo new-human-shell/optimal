@@ -20,12 +20,14 @@ trap cleanup EXIT
 cp -R assets src res AndroidManifest.xml build.sh "$temp/"
 cp tests/SignInFixture.java "$temp/src/com/thedynamiclinker/optimal/"
 cd "$temp"
-python3 - <<'PY'
-import pathlib,re
+tag="OptimalAuthTest$$"
+python3 - "$tag" <<'PY'
+import pathlib,re,sys
 base=pathlib.Path('src/com/thedynamiclinker/optimal')
 manifest=pathlib.Path('AndroidManifest.xml')
 for file in [manifest,*base.glob('*.java')]:
-    file.write_text(file.read_text().replace('com.thedynamiclinker.optimal','com.thedynamiclinker.optimalfixture'))
+    file.write_text(file.read_text().replace('com.thedynamiclinker.optimal','com.thedynamiclinker.optimalfixture')
+                    .replace('OptimalAuthTest',sys.argv[1]))
 
 def stub(name,declaration,code):
     file=base/(name+'.java')
@@ -43,12 +45,25 @@ client.write_text(source.replace('activity.startActivity(browser)','SignInFixtur
 stub('PlanProtocol',r'String\s+request\(String\s+endpoint,\s*String\s+access,\s*String\s+body,\s*boolean\s+events,\s*JSONObject\s+receipt\)',
      'return SignInFixture.request(endpoint,access,body,events);')
 if '.openConnection(' in (base/'PlanProtocol.java').read_text():raise RuntimeError('Unexpected live transport in fixture')
+# The accessibility tree need not include a dynamically appended WebView
+# heading. Report only fixed test markers from the disposable app instead.
+activity=base/'MainActivity.java'
+entry='web.loadUrl(LocalAssets.HOME);'
+source=activity.read_text()
+if source.count(entry)!=1:raise RuntimeError('Fixture WebView entry changed')
+probe='''web.addJavascriptInterface(new Object() {
+            @android.webkit.JavascriptInterface public void report(String stage){
+                if(stage!=null && stage.matches("(passed|failed)-[a-z-]{1,32}"))
+                    android.util.Log.i("FIXTURE_TAG",stage);
+            }
+        },"Fixture");
+        '''.replace('FIXTURE_TAG',sys.argv[1])
+activity.write_text(source.replace(entry,probe+entry))
 index=pathlib.Path('assets/index.html')
 index.write_text(index.read_text().replace('</body>', '<script src="fixture.js"></script></body>'))
 PY
 
-# Drive the real app controls. Expose the end result as ordinary accessible
-# WebView text so UIAutomator can read it, without dumping any identity data.
+# Drive the real app controls in both processes.
 cat > assets/fixture.js <<'JS'
 (async()=>{
   const $=s=>document.querySelector(s);
@@ -63,11 +78,6 @@ cat > assets/fixture.js <<'JS'
     throw Error('fixture timeout');
   }
   let stage='launch';
-  function show(s){
-    const box=document.createElement('h1');box.textContent=s;
-    box.style.cssText='position:fixed;inset:0;z-index:9999;padding:20px;font-size:18px;background:white;color:black';
-    document.body.append(box);
-  }
   try{
     const stored=!!localStorage.getItem('fixtureApplied');
     if(!stored){
@@ -103,11 +113,14 @@ cat > assets/fixture.js <<'JS'
     stage='preview';
     if($('[data-ai="name"]').textContent!=='Fixture Plum')throw Error('unexpected suggestion');
     apply.click();
+    stage='apply';
     const title=await find('#gtitle');
     if(title.value!=='Fixture Plum')throw Error('unexpected design');
     localStorage.setItem('fixtureApplied','yes');
-    show('Fixture analysis passed');
-  }catch(e){show('Fixture failed at '+stage)}
+    await sleep(750);
+    window.Plan.command("usage","{}");
+    Fixture.report(stored?'passed-restarted':'passed-initial');
+  }catch(e){Fixture.report('failed-'+stage.replace(/ /g,'-'))}
 })();
 JS
 
@@ -115,10 +128,9 @@ unset OPTIMAL_KEYSTORE OPTIMAL_KEYSTORE_BASE64 OPTIMAL_KEY_ALIAS OPTIMAL_STORE_P
 HOME="$temp" UNSIGNED=0 COMPILE_SDK=35 BUILD_TOOLS=35.0.0 bash build.sh >/dev/null
 adb install build/optimal.apk >/dev/null
 installed=true
-python3 - "$app" <<'PY'
-import os,sys,time,subprocess,xml.etree.ElementTree as ET
-app=sys.argv[1]
-path=f'/data/local/tmp/optimal-auth-{os.getpid()}.xml'
+python3 - "$app" "$tag" <<'PY'
+import re,sys,time,subprocess
+app,tag=sys.argv[1:]
 
 def adb(*args):
     return subprocess.check_output(['adb',*args],stderr=subprocess.DEVNULL,timeout=25).decode(errors='replace')
@@ -127,33 +139,35 @@ def launch():
     adb('shell','am','start','-W','-n',app+'/.MainActivity')
 
 def markers():
-    return adb('logcat','-d','-s','OptimalAuthTest:I','*:S')
+    return adb('logcat','-d','-s',tag+':I','*:S')
 
 def until(word,seconds=45):
     end=time.monotonic()+seconds
     while time.monotonic()<end:
         text=markers()
-        if 'loopback-failed' in text:sys.exit('Synthetic loopback failed')
+        failed=re.search('failed-[a-z-]+|loopback-failed',text)
+        if failed:sys.exit('Auth fixture: '+failed.group())
         if word in text:
             print('Auth fixture:',word,flush=True);return
         time.sleep(.7)
     sys.exit('Timeout waiting for '+word)
 
-def result():
-    for _ in range(14):
-        time.sleep(1)
+def verify_usage():
+    for i in range(10):
+        time.sleep(.45)
         try:
-            adb('shell','uiautomator','dump',path)
-            root=ET.fromstring(adb('exec-out','cat',path))
-        except (subprocess.SubprocessError,ET.ParseError):continue
-        for n in root.iter('node'):
-            if n.get('package')!=app:continue
-            value=n.get('text','')+' '+n.get('content-desc','')
-            if 'Fixture analysis passed' in value:return
-            if 'Fixture failed' in value:sys.exit('Fixture UI failed')
-    sys.exit('Fixture did not apply image settings')
+            adb('shell','uiautomator','dump','/data/local/tmp/usage-fixture.xml')
+            xml=adb('exec-out','cat','/data/local/tmp/usage-fixture.xml')
+        except subprocess.SubprocessError:continue
+        if ('Check ChatGPT usage' in xml and 'fixture@example.invalid' in xml
+            and 'package="'+app+'"' in xml and 'com.android.chrome' not in xml):
+            adb('shell','rm','-f','/data/local/tmp/usage-fixture.xml')
+            adb('shell','input','keyevent','BACK')
+            print('Selected account shown in-app without opening browser',flush=True)
+            return
+    sys.exit('Missing local usage dialog for signed-in fixture')
 
-try:
+def run():
     launch()
     until('settings-open')
     time.sleep(4)
@@ -171,13 +185,14 @@ try:
     until('check-ok')
     until('extension-ok')
     until('analyze-ok')
-    result()
+    until('passed-initial')
+    verify_usage()
     adb('shell','am','force-stop',app)
     launch()
     until('reopened-session')
-    result()
+    until('passed-restarted')
+    verify_usage()
     if markers().count('settings-open')!=1:sys.exit('Unexpected second sign-in')
     print('Android fixture passed: background approval, nonce and PKCE, model list, installed counter, photo analysis, restart and saved connection.')
-finally:
-    adb('shell','rm','-f',path)
+run()
 PY

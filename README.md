@@ -1,4 +1,4 @@
-# Optimal 1.6.1
+# Optimal 1.6.2
 
 Optimal turns a drawing into a request for a woven sample. The default project is a 70 × 460 cm cotton wrap. The editor and six-step guide run on the phone. All size, yarn and draft choices remain provisional until a mill reviews them.
 
@@ -15,7 +15,7 @@ Try asking for “a tool on Weave that lets me choose the number of threads over
 ## Test a ChatGPT connection
 
 1. From **Prepare → Ask AI for help**, choose a model. **Refresh sign-in** reloads the account and model list. **Test connection** sends a live test. You can also open the same test from **Talk to agent** in the top bar. If you are signed out, select **Connect agent → Continue with ChatGPT** first.
-2. On Prepare, open **Manage usage and credits**. In the workshop, expand **ChatGPT · Account and usage → Manage usage**. If you want to check for paid usage, use that screen to note the current allowance, app usage and available credits. Review automatic purchases before spending.
+2. On Prepare, open **Manage usage and credits**. In the workshop, expand **ChatGPT · Account and usage → Manage usage**. Check the selected email. Only **Open ChatGPT** launches the Android app. No browser opens automatically. Check the active email there before reviewing limits or credit activity. **Copy link** copies a generic Usage URL with no account details. Adding an account keeps the existing selection until you switch it yourself.
 3. Tap **Test connection** once. The app refreshes the model list, sends one random short code to the selected model and waits for a completed stream containing the expected answer. It sends no drawings or current prompt. This can use plan allowance or paid credits.
 4. **Live reply verified** shows the selected model and time, plus token counts and a request ID when available. The test is never automatically retried. The result stays on this panel when you open **Manage usage**. Switching accounts or closing and reopening the workshop clears it.
 
