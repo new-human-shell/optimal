@@ -106,6 +106,7 @@ public final class MainActivity extends Activity {
         web.addJavascriptInterface(assistant, "Plan");
         folders=new FolderStream(this,web);
         web.addJavascriptInterface(folders,"FolderStream");
+        DeviceTools.install(this,web);
         root.addView(web, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
         if (Build.VERSION.SDK_INT >= 33) {
@@ -460,6 +461,7 @@ public final class MainActivity extends Activity {
         web.removeJavascriptInterface("Native");
         web.removeJavascriptInterface("Plan");
         web.removeJavascriptInterface("FolderStream");
+            web.removeJavascriptInterface("DeviceTools");
         if(folders!=null)folders.close();
         assistant.detach(this);
         if (web.getParent() instanceof ViewGroup) ((ViewGroup) web.getParent()).removeView(web);
