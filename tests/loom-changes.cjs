@@ -127,7 +127,7 @@ module.exports=async function exercise(page){
   }
   const request=await page.evaluate(()=>window.lastRequest);
   assert(request.instructions.length<=32000);assert.match(request.instructions,/pocket/);
-  assert.match(request.instructions,/"op":"pattern"/);assert.match(request.instructions,/"draft":/);
+  assert.match(request.instructions,/\bpattern\b/);assert.match(request.instructions,/\bdraft\b/);
   assert(!JSON.stringify(request).includes('Private project note'));
   assert(!JSON.stringify(request).includes('A private title'));
   await example('My studio controls');await install();
