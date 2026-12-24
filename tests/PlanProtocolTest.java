@@ -175,8 +175,11 @@ public final class PlanProtocolTest {
         PlanProtocol.HttpFailure limited = new PlanProtocol.HttpFailure(429);
         expect(limited.code==429 && limited.reason.isEmpty() && !limited.getMessage().contains("credits"),
                 "an HTTP limit alone does not identify the billing source");
-        String oversized = new String(new char[16001]).replace('\0', 'x');
-        rejects(PlanProtocol.Notice.class, () -> read(second.replace("花", oversized) + done));
+        // Check the exact extension boundary and overflow across separate deltas.
+        String limit = new String(new char[66000]).replace((char) 0, 'x');
+        String full = second.replace("花", limit);
+        expect(limit.equals(read(full + done)), "long plugin reply at maximum size");
+        rejects(PlanProtocol.Notice.class, () -> read(full + second + done));
     }
 
     public static void main(String[] args) throws Exception {
