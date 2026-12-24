@@ -22,3 +22,8 @@
 .aiPane .aiConnection button {margin-top:4px}
 .aiPane button.full,.aiPane button.link,.aiPane .aiRow button {font-size:15px;min-height:44px}
 .aiPane button[data-ai="usage"].primary {color:white;background:var(--green);padding:7px}
+
+.aiPane .aiTest{background:var(--cream);padding:10px 12px;border-radius:12px}
+.aiPane .aiTest p{font-size:14px;margin:0 0 8px;line-height:1.45}
+.aiPane .aiTest [data-ai="receipt"]{margin-top:10px;white-space:pre-line;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text;font:14px/1.5 system-ui}
+.aiPane [data-ai="receipt"][data-result="passed"]::first-line{font-weight:700}

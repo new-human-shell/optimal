@@ -93,6 +93,9 @@ cat > assets/fixture.js <<'JS'
     (await find('.aiPane summary')).click();
     stage='connection';
     const analyze=await find('[data-ai="analyze"]');
+    stage='prepare test';
+    (await find('[data-ai="test"]')).click();
+    await find('[data-ai="receipt"][data-result="passed"]');
     stage='analysis';
     const dismiss=ready('[data-ai="dismiss"]');if(dismiss)dismiss.click();
     analyze.click();

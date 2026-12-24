@@ -50,6 +50,19 @@
     return {jpeg,c};
   }
 
+  // Both connection tests show only the native bridge's verified public fields.
+  function receipt(result,model){
+    const r=JSON.parse(result);
+    if(!model||r.model!==model||r.matched!==true||typeof r.model!=='string'||!Number.isSafeInteger(r.completedAt))throw Error();
+    const details=['Live reply verified · '+r.model,new Date(r.completedAt).toISOString()];
+    const counts=['input','output','total'].filter(k=>Number.isSafeInteger(r[k+'_tokens'])&&r[k+'_tokens']>=0)
+      .map(k=>r[k+'_tokens']+' '+k);
+    if(counts.length)details.push('Tokens · '+counts.join(' / '));
+    if(typeof r.requestId==='string'&&/^[A-Za-z0-9_:-]{1,128}$/.test(r.requestId))details.push('Request · '+r.requestId);
+    details.push('Billing source unknown. Check Optimal under Manage usage for credit activity.');
+    return details.join('\n');
+  }
+
   function mount(container,{read,apply}){
     const pane=document.createElement('details');
     pane.className='aiPane';
@@ -76,7 +89,12 @@
           '<button class="full primary" data-ai="analyze">Send crop for suggestions</button>'+
         '</div>'+
         '<div class="aiRow"><button class="link" data-ai="usage">Manage usage and credits</button>'+
-        '<button class="link" data-ai="check">Check connection</button></div>'+
+        '<button class="link" data-ai="check">Refresh sign-in</button></div>'+
+        '<div class="aiTest" data-ai="testInfo" hidden>'+
+          '<p>Send one random code to the selected model. Your crop stays here. This test may use credits.</p>'+
+          '<button class="full" data-ai="test">Test connection</button>'+
+          '<div role="status" data-ai="receipt" hidden></div>'+
+        '</div>'+
         '<div class="aiPreview" data-ai="preview" hidden>'+
           '<h3 data-ai="name"></h3><p data-ai="settings"></p>'+
           '<canvas aria-label="Suggested crop" data-ai="crop"></canvas>'+
@@ -106,6 +124,11 @@
       pane.querySelector('.aiOther p').textContent='Save your crop, then paste the prompt into an image app with the PNG. Import the new image into Optimal.';
     }
     try{dismissed=dismissed||localStorage.getItem(noticeKey)==='1'}catch{}
+    function clearReceipt(){
+      el('receipt').textContent='';
+      el('receipt').hidden=true;
+      delete el('receipt').dataset.result;
+    }
     function clear(){
       shot=suggestion=null;el('preview').hidden=true;
       el('crop').width=1;el('crop').height=1;
@@ -115,7 +138,7 @@
         b.disabled=!!pending&&!['cancel','dismiss'].includes(b.dataset.ai);
       }
       el('usage').classList.toggle('primary',false);
-      el('cancel').hidden=!['analyze','login','models'].includes(pending);
+      el('cancel').hidden=!['analyze','login','models','checkPlan'].includes(pending);
       const login=pending==='login',needConsent=signedIn&&!connected;
       el('state').textContent=login?'Connecting to ChatGPT…':pending==='status'?'Checking connection…':
         connected?(reconnect?'ChatGPT needs a new sign-in':'ChatGPT connected'):
@@ -129,6 +152,9 @@
         'Approve access in your browser, then come back here. Suggestions use your eligible plan or credits.';
       el('login').textContent=needConsent?'Enable plan access':unfinished?'Retry sign-in':'Continue with ChatGPT';
       el('check').hidden=!!pending;
+      el('testInfo').hidden=!connected||reconnect||!el('model').value;
+      el('test').textContent=pending==='checkPlan'?'Waiting for a live reply…':'Test connection';
+      if(el('testInfo').hidden)clearReceipt();
       el('reconnect').hidden=!reconnect;
       el('intro').hidden=dismissed||!connected;
       el('modelLabel').hidden=reconnect||!el('model').length;
@@ -144,12 +170,13 @@
     function request(op,payload={}){
       if(!active||!bridge||pending&&op!=='cancel')return;
       if(op==='usage'){try{bridge.command('usage','{}')}catch{status('Open Usage in ChatGPT settings.')}return}
-      if(op==='cancel'||op==='signOut'||op==='select'||op==='login')clear();
+      if(['status','select','login','signOut','models','checkPlan'].includes(op))clearReceipt();
+      if(op==='signOut'||op==='select'||op==='login'||op==='cancel'&&pending!=='checkPlan')clear();
       details();
-      status(({models:'Loading models…',login:'Finish sign-in in your browser. Return to Optimal after approval.',analyze:'Checking your crop…',cancel:'Canceled.'})[op]||'');
+      status(({checkPlan:'Sending one test code…',models:'Loading models…',login:'Finish sign-in in your browser. Return to Optimal after approval.',analyze:'Checking your crop…',cancel:'Canceled.'})[op]||'');
       pending=op==='cancel'?'':op;
       controls();
-      if(op==='login')el('connection').scrollIntoView({block:'nearest'});
+      if(op==='login'||op==='checkPlan')el('connection').scrollIntoView({block:'nearest'});
       try{bridge.command(op,JSON.stringify(payload))}
       catch{pending='';clear();controls();status('ChatGPT is unavailable. Continue by hand or use another app.')}
     }
@@ -203,8 +230,21 @@
         'ChatGPT reached a plan or app limit. Review Manage usage before retrying. Credit use requires an eligible account, an available balance, 100% for Optimal and separate permission. Check automatic purchases first.':
         d.message||(d.type==='cancel'?'Canceled.':''));
       if(d.message||!connected){
-        el('usage').classList.toggle('primary',/limits|429/.test(reason));clear();
+        el('usage').classList.toggle('primary',/limits|429/.test(reason));
+        if(!connected||d.type!=='checkPlan')clear();
         if(d.message&&pane.open)el('connection').scrollIntoView({block:'nearest'});
+        return;
+      }
+      if(d.type==='checkPlan'){
+        const result=el('receipt');
+        try{
+          result.textContent=receipt(d.result,el('model').value);
+          result.dataset.result='passed';
+        }catch{
+          result.textContent='Could not verify the test reply. Check usage before retrying.';
+        }
+        result.hidden=false;
+        if(pane.open)result.scrollIntoView({block:'nearest'});
         return;
       }
       if(d.type==='analyze'&&shot){
@@ -225,7 +265,7 @@
       if(pane.open&&connected&&!pending&&!reconnect&&!modelError)request('models');
     });
     el('account').onchange=()=>el('account').value!=='-1'&&request('select',{index:Number(el('account').value)});
-    el('model').onchange=clear;
+    el('model').onchange=()=>{clear();clearReceipt()};
     pane.addEventListener('click',async e=>{
       const b=e.target.closest('button[data-ai]');
       if(!active||!b||b.disabled)return;
@@ -236,6 +276,9 @@
           case 'reconnect':return request('login',{index:selected});
           case 'add':return request('login',{index:-1});
           case 'check':return request('status');
+          case 'test':
+            if(!connected||reconnect||!el('model').value)return;
+            return request('checkPlan',{model:el('model').value});
           case 'copyCode':{
             const field=el('code');field.focus();field.select();
             let copied=false;
@@ -292,11 +335,11 @@
       active=false;
       window.removeEventListener('plan-result',receive);
       window.removeEventListener('plan-resume',resume);
-      if(['models','analyze','login'].includes(pending))try{bridge.command('cancel','{}')}catch{}
+      if(['models','analyze','login','checkPlan'].includes(pending))try{bridge.command('cancel','{}')}catch{}
       clear();pane.remove();
     };
   }
-  const api={mount,parse};
+  const api={mount,parse,receipt};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   else window.Assist=api;
 })();

@@ -801,15 +801,7 @@ function clearReceipt(){
   $('receipt').textContent='';
 }
 function showReceipt(result){
-  const r=JSON.parse(result);
-  if(r.matched!==true||typeof r.model!=='string'||!Number.isSafeInteger(r.completedAt))throw Error();
-  const details=['Live reply verified · '+r.model,new Date(r.completedAt).toISOString()];
-  const counts=['input','output','total'].filter(k=>Number.isSafeInteger(r[k+'_tokens']))
-    .map(k=>r[k+'_tokens']+' '+k);
-  if(counts.length)details.push('Tokens · '+counts.join(' / '));
-  if(r.requestId)details.push('Request · '+r.requestId);
-  details.push('Billing source unknown. Check Optimal under Manage usage for credit activity.');
-  $('receipt').textContent=details.join('\n');
+  $('receipt').textContent=Assist.receipt(result,$('model').value);
   $('receipt').dataset.result='passed';
   $('receipt').hidden=false;
   $('receipt').scrollIntoView({block:'nearest'});
