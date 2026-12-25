@@ -1,8 +1,8 @@
-# Optimal 1.8.6
+# Optimal 1.8.8
 
 Optimal turns a drawing into a request for a woven sample. The default project is a 70 × 460 cm cotton wrap. The editor and six-step guide run on the phone. All size, yarn and draft choices remain provisional until a mill reviews them.
 
-Open **Design → Samples and settings → Angora Rabbit** to weave the rabbit from Optimal’s icon. Two 35 cm repeats span the 70 cm width of the 460 cm wrap. The same artwork is included as [a reusable PNG](assets/optimal-angora-repeat.png).
+On first launch, Optimal opens **Angora Rabbit**, a tossed repeat of rabbits, carrots and timothy hay. Two 35 cm repeats span the 70 cm width of the 460 cm wrap. When you have a saved draft, Optimal reopens it. The same artwork is included as [a reusable PNG](assets/optimal-angora-repeat.png).
 
 ## Try the new tools
 
@@ -29,7 +29,7 @@ Describe a change in the text box. Android voice typing works there too. Either 
 
 **Edit the current design.** Ask for a concrete change, such as “Make this a 35 × 180 cm scarf, mirror the repeat and use 3/1 twill for region 1.” Review the indexed artwork and the woven estimate, field changes, crossing counts and float warnings. **Apply to project** updates the open design as one undoable step. The app checks the result against the preview. Use the editor’s top Undo arrow to restore the previous textile. Save a project copy to retain both versions. The editor clears existing manual lifts when changing the grid or moving the artwork. The preview shows how many lifts would be cleared.
 
-Try **Pine scarf** offline on Ice Plum for a complete batch. You can set the brief, physical repeat, density or exact counts, warp and weft yarns, region colors and weave presets, custom lift matrices, individual crossings, flips, rotations, and straight, mirrored or staggered layouts. Region colors are for the artwork. The cloth view simulates the yarns. **Pocket study** builds a separate two-layer review from the edited source. Check the layer assignments in Hello World and use its mill files for double cloth. The original editor and its .optimal file retain the editable single-layer source.
+Try **Pine scarf** offline on Ice Plum for a complete batch. You can set the brief, physical repeat, density or exact counts, warp and weft yarns, region colors and weave presets, custom lift matrices, individual crossings, flips, rotations, and straight, mirrored or staggered layouts. Region colors are for the artwork. The cloth view simulates the yarns. **Pocket study** builds a separate two-layer review from the edited source. Check the layer assignments in Wrap guide and use its mill files for double cloth. The original editor and its .optimal file retain the editable single-layer source.
 
 **Change the interface.** Try **My studio controls** or ask “When connected, label the agent Studio, with Talk to Mei on a smaller second line.” Control changes are saved with your snippets and can depend on orientation or the current account connection. Original buttons retain their actions. Add a button block for a new shortcut. The app checks the saved settings and any controls currently visible. Project operations and permanent interface edits are separate requests.
 
@@ -59,12 +59,12 @@ An offline example that works in every app follows.
 
 On Design, try **Sample budget**. Change the number of wraps and the price per square meter. The estimate adapts to the current project dimensions. **Color trials** changes your yarn preview when you tap an installed palette. Use the editor undo arrow to reverse design changes. The existing photo assistant is separate and shares a crop only on request.
 
-## Hello World
+## Wrap guide
 
-Start on the Design screen. Choose **Take a photo**, **Choose image**, **Use current design**, **Try a pencil sketch** or **Try Ice Plum**. You can share one picture from another Android app directly into Optimal. Indexed designs and saved projects go straight to the repeat.
+On Design, choose **Make a wrap, step by step**. Tap **Try Angora Rabbit** for the built-in wrap, **Use current design** to work on your open project, or **Choose image** for a picture of your own. The guide also offers a pencil sketch and the Ice Plum practice design. You can share one picture from another Android app directly into Optimal. Indexed designs and saved projects go straight to the repeat.
 
 1. **Prepare**. Choose Pencil for paper, Fabric for a cloth photograph or Artwork for a digital drawing. Adjust corners straightens the page. Keep a complete motif or tile inside the quadrilateral.
-2. **Repeat**. Choose a motif or staggered rows for isolated drawings. For a textile photograph try a straight tile or mirrored edges. Tap Joins to see the seams. Adjust tracing, yarns, project name and finished size. For hand corrections, open the editor, then choose Hello World → Use current design. Your editor draft stays intact until you explicitly replace it.
+2. **Repeat**. Choose a motif or staggered rows for isolated drawings. For a textile photograph try a straight tile or mirrored edges. Tap Joins to see the seams. Adjust tracing, yarns, project name and finished size. For hand corrections, open the editor, then choose Wrap guide → Use current design. Your editor draft stays intact until you explicitly replace it.
 3. **Weave**. Compare one layer with pocket weave. Each region selects which of two layers appears on top. Leave at least one visible region on each side. With two regions a tap swaps both. Flip the preview to check the reverse.
 4. **Threads**. Tap the drawing to follow one crossing. Optimal reads the lift bitmap back and checks every crossing against the draft. Review any long thread runs or missing details with the technician.
 5. **Mill files**. Save the ZIP or proceed directly to the email. Save a separate .optimal copy if you want to edit the source. Keep the ZIP for your chosen pocket draft.
@@ -78,7 +78,7 @@ Ice Plum uses a 1,200 × 960 single-layer grid or 2,400 × 1,920 double cloth. O
 
 ## Factory contacts
 
-Open **Hello World → Factories**, the project menu or the mill files screen. Five contacts appear first. **Add more** reveals the other five. **Show fewer** keeps selected extras visible. Select shown adds all visible recipients. Clear all removes every selection. **Copy for Gmail** writes just the selected addresses, separated by commas and spaces. Paste into To, Cc or Bcc in Gmail. Use Bcc to keep addresses private. The picker does not change any email fields or initiate a message. Selections last for the current app session.
+Open **Wrap guide → Factories**, the project menu or the mill files screen. Five contacts appear first. **Add more** reveals the other five. **Show fewer** keeps selected extras visible. Select shown adds all visible recipients. Clear all removes every selection. **Copy for Gmail** writes just the selected addresses, separated by commas and spaces. Paste into To, Cc or Bcc in Gmail. Use Bcc to keep addresses private. The picker does not change any email fields or initiate a message. Selections last for the current app session.
 
 Each listing links to the supplier’s own website. Locations are contact locations. Confirm availability, weave, sample minimum and finished-product support. Some businesses supply fabric or coordinate production. The list contains public business contacts only.
 

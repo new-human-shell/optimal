@@ -39,6 +39,9 @@ def stub(name,declaration,code):
 # Preserve the app's real main-thread handoff and replace only its browser launch.
 client=base/'ChatAssistant.java'
 source=client.read_text()
+marker='if(owner==null||!resumed||owner.isFinishing()||owner.isDestroyed()||ticket!=version.get())return;'
+assert source.count(marker)==1
+source=source.replace(marker, 'android.util.Log.i("'+sys.argv[1]+'","usage-state signed="+signedIn+" expected-email="+"fixture@example.invalid".equals(email)+" resumed="+resumed+" attached="+(owner!=null)+" current="+(ticket==version.get()));'+marker)
 if source.count('activity.startActivity(browser)')!=1:
     raise RuntimeError('Fixture browser entry changed')
 client.write_text(source.replace('activity.startActivity(browser)','SignInFixture.open(activity,url)'))
@@ -159,12 +162,14 @@ def verify_usage():
             adb('shell','uiautomator','dump','/data/local/tmp/usage-fixture.xml')
             xml=adb('exec-out','cat','/data/local/tmp/usage-fixture.xml')
         except subprocess.SubprocessError:continue
+        print("Usage dialog markers: title=", 'Check ChatGPT usage' in xml, "email=", 'fixture@example.invalid' in xml, "package=", 'package="'+app+'"' in xml, "Chrome=", 'com.android.chrome' in xml, "sample=", 'Angora Rabbit' in xml, flush=True)
         if ('Check ChatGPT usage' in xml and 'fixture@example.invalid' in xml
             and 'package="'+app+'"' in xml and 'com.android.chrome' not in xml):
             adb('shell','rm','-f','/data/local/tmp/usage-fixture.xml')
             adb('shell','input','keyevent','BACK')
             print('Selected account shown in-app without opening browser',flush=True)
             return
+    print([line.split('usage-state ')[-1][:130] for line in markers().splitlines() if 'usage-state ' in line], flush=True)
     sys.exit('Missing local usage dialog for signed-in fixture')
 
 def run():

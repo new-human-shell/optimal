@@ -66,17 +66,26 @@ async function run() {
 
     await page.goto('http://127.0.0.1:' + server.address().port + '/');
     await wait('#panel h1');
-    assert.equal(await page.locator('#doc').textContent(), 'Ice Plum');
-    assert.match(await page.locator('#counter').textContent(), /2800 × 2800/);
-    await require('./gestures.cjs')(page);
+    assert.equal(await page.locator('#doc').textContent(), 'Angora Rabbit');
+    assert.match(await page.locator('#counter').textContent(), /1,?440 × 1,?440/);
+    await tap('#counter');
+    assert.equal(await page.locator('#sheettitle').textContent(),'Pattern measurements');
+    const measurements=await page.locator('#body').textContent();
+    assert.match(measurements,/1,440 pixels wide and 1,440 pixels high/);
+    assert.match(measurements,/1,200 lengthwise threads.*960 passes/);
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('#counter').evaluate(el=>el===document.activeElement),true);
+    await tap('#panel '+action('help'));
+    await tap('#body '+action('Weave'));
+    await wait('nav '+action('Weave')+'.on');
+    await wait('#panel select[data-region="0"]');
     await tab('Design');
-    await tap('#design-options > summary');
-    await tap('#panel '+action('angora'));
-    await wait('#panel h1:text-is("Angora Rabbit")');
+    await require('./gestures.cjs')(page);
     await tab('Export');
     const rabbit=Project.decode((await download('optimal','.optimal')).buffer);
     assert.deepEqual([rabbit.product,rabbit.width,rabbit.length],['Baby wrap',70,460]);
-    assert.deepEqual([rabbit.art.w,rabbit.art.h],[1024,816]);
+    assert.deepEqual([rabbit.art.w,rabbit.art.h],[1440,1440]);
+    assert.deepEqual([rabbit.nx,rabbit.ny],[1200,960]);
     assert.equal(rabbit.mmW*rabbit.art.h,rabbit.mmH*rabbit.art.w);
     assert.equal(rabbit.width*10/rabbit.mmW,2);
     assert.equal(new Set(rabbit.bindings.map(b=>b.bits)).size,5);
@@ -84,9 +93,10 @@ async function run() {
     const counts=rabbit.art.palette.map(()=>0);
     for(const index of rabbit.art.a)counts[index]++;
     assert.deepEqual(Object.fromEntries(rabbit.art.palette.map((color,i)=>[color,counts[i]])),{
-      '#183442':389424,'#698C97':27868,'#BCCBD0':168700,'#E7B1AA':9628,'#F6EFE2':239964
+      '#183442':816664,'#729A92':143752,'#B6C8D1':394223,'#E9A38D':61202,'#F6EFE2':657759
     });
-    await tap('#undo');await tab('Design');
+    await tab('Design');await tap('#design-options > summary');
+    await tap('#panel '+action('ice'));await wait('#panel h1:text-is("Ice Plum")');
     assert.equal(await page.locator('#doc').textContent(),'Ice Plum');
     await shot('design');
     await tab('Draw'); await wait('#panel .swatches');
