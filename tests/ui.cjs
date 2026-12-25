@@ -10,7 +10,7 @@ const {chromium} = require('playwright-core');
 const Project = require('../assets/project.js');
 const assets = path.join(__dirname, '../assets'), build = path.join(__dirname, '../build');
 const mime = {'.html':'text/html', '.js':'text/javascript', '.css':'text/css',
-  '.tif':'image/tiff', '.svg':'image/svg+xml', '.webp':'image/webp'};
+  '.tif':'image/tiff', '.svg':'image/svg+xml', '.webp':'image/webp', '.png':'image/png'};
 
 // Only exact names of regular files in assets/ are routable.
 const files = new Map();
@@ -70,6 +70,24 @@ async function run() {
     assert.match(await page.locator('#counter').textContent(), /2800 × 2800/);
     await require('./gestures.cjs')(page);
     await tab('Design');
+    await tap('#design-options > summary');
+    await tap('#panel '+action('angora'));
+    await wait('#panel h1:text-is("Angora Rabbit")');
+    await tab('Export');
+    const rabbit=Project.decode((await download('optimal','.optimal')).buffer);
+    assert.deepEqual([rabbit.product,rabbit.width,rabbit.length],['Baby wrap',70,460]);
+    assert.deepEqual([rabbit.art.w,rabbit.art.h],[1024,816]);
+    assert.equal(rabbit.mmW*rabbit.art.h,rabbit.mmH*rabbit.art.w);
+    assert.equal(rabbit.width*10/rabbit.mmW,2);
+    assert.equal(new Set(rabbit.bindings.map(b=>b.bits)).size,5);
+    assert.ok(Project.compile(rabbit).worst.len<=rabbit.maxFloat);
+    const counts=rabbit.art.palette.map(()=>0);
+    for(const index of rabbit.art.a)counts[index]++;
+    assert.deepEqual(Object.fromEntries(rabbit.art.palette.map((color,i)=>[color,counts[i]])),{
+      '#183442':389424,'#698C97':27868,'#BCCBD0':168700,'#E7B1AA':9628,'#F6EFE2':239964
+    });
+    await tap('#undo');await tab('Design');
+    assert.equal(await page.locator('#doc').textContent(),'Ice Plum');
     await shot('design');
     await tab('Draw'); await wait('#panel .swatches');
     await tab('Weave'); await wait('#panel select[data-region="0"]');
