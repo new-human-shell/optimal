@@ -76,7 +76,8 @@ async function run() {
     await tab('Export');
     const rabbit=Project.decode((await download('optimal','.optimal')).buffer);
     assert.deepEqual([rabbit.product,rabbit.width,rabbit.length],['Baby wrap',70,460]);
-    assert.deepEqual([rabbit.art.w,rabbit.art.h],[1024,816]);
+    assert.deepEqual([rabbit.art.w,rabbit.art.h],[1440,1440]);
+    assert.deepEqual([rabbit.nx,rabbit.ny],[1200,960]);
     assert.equal(rabbit.mmW*rabbit.art.h,rabbit.mmH*rabbit.art.w);
     assert.equal(rabbit.width*10/rabbit.mmW,2);
     assert.equal(new Set(rabbit.bindings.map(b=>b.bits)).size,5);
@@ -84,7 +85,7 @@ async function run() {
     const counts=rabbit.art.palette.map(()=>0);
     for(const index of rabbit.art.a)counts[index]++;
     assert.deepEqual(Object.fromEntries(rabbit.art.palette.map((color,i)=>[color,counts[i]])),{
-      '#183442':389424,'#698C97':27868,'#BCCBD0':168700,'#E7B1AA':9628,'#F6EFE2':239964
+      '#183442':816664,'#729A92':143752,'#B6C8D1':394223,'#E9A38D':61202,'#F6EFE2':657759
     });
     await tap('#undo');await tab('Design');
     assert.equal(await page.locator('#doc').textContent(),'Ice Plum');
