@@ -1,6 +1,38 @@
 import XCTest
 
 final class StudioTest: XCTestCase {
+    func testAngoraRepeatOpensAndRestoresAfterRelaunch() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+        let web = app.webViews.firstMatch
+        func openSample(_ name: String) {
+            let options = web.buttons.matching(NSPredicate(format: "label BEGINSWITH[c] %@", "Samples and settings")).firstMatch
+            XCTAssertTrue(options.waitForExistence(timeout: 60))
+            if !options.isHittable { web.swipeUp() }
+            XCTAssertTrue(options.isHittable)
+            options.tap()
+            let sample = web.buttons[name]
+            XCTAssertTrue(sample.waitForExistence(timeout: 5))
+            if !sample.isHittable { web.swipeUp() }
+            XCTAssertTrue(sample.isHittable)
+            sample.tap()
+            let loaded = web.buttons.matching(NSPredicate(format: "label CONTAINS %@", "· " + name + " ·")).firstMatch
+            XCTAssertTrue(loaded.waitForExistence(timeout: 30))
+        }
+        openSample("Angora Rabbit")
+        let dimensions = web.staticTexts["1024 × 816 px"]
+        XCTAssertTrue(dimensions.waitForExistence(timeout: 10))
+        // Backgrounding flushes the current project through the iOS draft bridge.
+        XCUIDevice.shared.press(.home)
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(dimensions.waitForExistence(timeout: 30))
+        XCTAssertTrue(web.buttons.matching(NSPredicate(format: "label CONTAINS %@", "· Angora Rabbit ·")).firstMatch.exists)
+        openSample("Ice Plum")
+        XCUIDevice.shared.press(.home)
+    }
+
     func testDesignScrollsFromPatternAndControlsBeforeOpeningInspector() {
         continueAfterFailure = false
         let app = XCUIApplication()
