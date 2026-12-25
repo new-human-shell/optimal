@@ -12,6 +12,9 @@ final class StudioTest: XCTestCase {
         let agent = web.buttons.matching(NSPredicate(format:"label CONTAINS[c] 'Connect agent'")).firstMatch
         XCTAssertTrue(agent.waitForExistence(timeout:5))
         agent.tap()
+        let account = web.descendants(matching:.any).matching(NSPredicate(format:"label ==[c] 'Connect ChatGPT'")).firstMatch
+        XCTAssertTrue(account.waitForExistence(timeout:10))
+        account.tap()
         let signIn = web.buttons.matching(NSPredicate(format:"label CONTAINS[c] 'Continue with ChatGPT'")).firstMatch
         XCTAssertTrue(signIn.waitForExistence(timeout:10))
     }
