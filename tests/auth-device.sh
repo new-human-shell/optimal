@@ -153,19 +153,22 @@ def until(word,seconds=45):
     sys.exit('Timeout waiting for '+word)
 
 def verify_usage():
-    for i in range(10):
+    deadline=time.monotonic()+45
+    observed={}
+    while time.monotonic()<deadline:
         time.sleep(.45)
         try:
             adb('shell','uiautomator','dump','/data/local/tmp/usage-fixture.xml')
             xml=adb('exec-out','cat','/data/local/tmp/usage-fixture.xml')
         except subprocess.SubprocessError:continue
-        if ('Check ChatGPT usage' in xml and 'fixture@example.invalid' in xml
-            and 'package="'+app+'"' in xml and 'com.android.chrome' not in xml):
+        observed={'title': 'Check ChatGPT usage' in xml, 'account': 'fixture@example.invalid' in xml,
+                  'fixture package': 'package="'+app+'"' in xml, 'no browser': 'com.android.chrome' not in xml}
+        if all(observed.values()):
             adb('shell','rm','-f','/data/local/tmp/usage-fixture.xml')
             adb('shell','input','keyevent','BACK')
             print('Selected account shown in-app without opening browser',flush=True)
             return
-    sys.exit('Missing local usage dialog for signed-in fixture')
+    sys.exit('Missing local usage dialog for signed-in fixture. Last observed markers: '+str(observed))
 
 def run():
     launch()

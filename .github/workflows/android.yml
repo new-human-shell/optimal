@@ -68,7 +68,7 @@ jobs:
           disable-animations: true
           script: |
             bash tests/plan.sh
-            bash tests/auth-device.sh
             COMPILE_SDK=35 BUILD_TOOLS=35.0.0 bash build.sh
             bash tests/device.sh build/optimal.apk
+            bash tests/auth-device.sh
 
