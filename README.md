@@ -131,3 +131,17 @@ With playwright-core installed and CHROME_PATH set to a Chromium executable, run
 A tool can include a JavaScript function body in a `plugin` block. It gets a copy of its own saved data and the current event. It returns rows for the app to draw. Running code in a short-lived worker keeps it away from the page, Android bridge and account credentials. The app checks the first view before saving. Bad code leaves the old tool in place. Changes to app settings go through the app's own checks.
 
 Choose a tool's location button to request approximate location, or its file button to pick a text file to read or save. Sharing opens the system chooser. Only use tools you trust with the data you give them. Use history to restore older tools. Restoring a tool cannot take back a file sent or saved outside the app. Adding a new Android capability that the app does not yet expose requires a new build.
+
+## iPhone and iPad
+
+The iOS app packages the same editor, sample weave, mill file generators, factory list and agent workshop as Android. Open an image or an .optimal document from Files, use the camera in Prepare, or choose Save and Share for exports. The current textile draft lives in Application Support. Workshop definitions, revision history and installed feature pages persist locally. The system Safari sheet handles ChatGPT account approval. Keychain stores the resulting credentials on this device. Feature pages have their own WebKit origins. DOM changes, standalone tools and textile edits use the shared workshop. Android system services are platform-specific.
+
+To run in Xcode, install XcodeGen and run the following from the repository root.
+
+```sh
+python3 ios/prepare.py
+xcodegen generate --spec ios/project.yml
+open ios/Optimal.xcodeproj
+```
+
+The iOS workflow exercises the editor and the workshop on an iPhone simulator and publishes the unsigned device archive under the ios-build release for family ad hoc signing.

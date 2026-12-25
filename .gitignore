@@ -4,3 +4,5 @@ __pycache__/
 *.keystore
 *.p12
 *.jks
+/ios/Generated/
+/ios/Optimal.xcodeproj/

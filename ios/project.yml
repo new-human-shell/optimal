@@ -1,0 +1,69 @@
+name: Optimal
+options:
+  deploymentTarget:
+    iOS: '16.0'
+settings:
+  base:
+    SWIFT_VERSION: '5.0'
+    TARGETED_DEVICE_FAMILY: '1,2'
+    MARKETING_VERSION: 1.0.0
+    CURRENT_PROJECT_VERSION: '1'
+targets:
+  Optimal:
+    type: application
+    platform: iOS
+    sources:
+      - Assets.swift
+      - Studio.swift
+      - PlanBridge.swift
+      - LoopbackSignIn.swift
+      - Bridge.js
+      - ../build/ios-resources/References.json
+      - ../build/ios-resources/Surface.js
+      - ../build/ios-resources/Images.xcassets
+      - path: ../build/ios-resources/assets
+        type: folder
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.thedynamiclinker.optimal
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    info:
+      path: Generated/Info.plist
+      properties:
+        CFBundleDisplayName: Optimal
+        UILaunchScreen: {}
+        NSCameraUsageDescription: Photograph a drawing to turn it into an editable weave.
+        NSPhotoLibraryUsageDescription: Choose a design to trace into a repeat.
+        NSLocationWhenInUseUsageDescription: Supply approximate location to the tool you opened.
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        LSSupportsOpeningDocumentsInPlace: true
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Optimal project or design
+            CFBundleTypeRole: Editor
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [com.thedynamiclinker.optimal.project, public.image]
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: com.thedynamiclinker.optimal.project
+            UTTypeDescription: Optimal textile project
+            UTTypeConformsTo: [public.data]
+            UTTypeTagSpecification:
+              public.filename-extension: [optimal]
+  OptimalUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: Optimal
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.thedynamiclinker.optimal.tests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Optimal
+schemes:
+  Optimal:
+    build:
+      targets:
+        Optimal: all
+    test:
+      targets: [OptimalUITests]
