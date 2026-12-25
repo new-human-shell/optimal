@@ -1,7 +1,7 @@
 import XCTest
 
 final class StudioTest: XCTestCase {
-    func testAngoraRepeatOpensAndRestoresAfterRelaunch() {
+    func testAngoraDefaultAndExistingDraftAfterRelaunch() {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launch()
@@ -20,16 +20,16 @@ final class StudioTest: XCTestCase {
             let loaded = web.buttons.matching(NSPredicate(format: "label CONTAINS %@", "· " + name + " ·")).firstMatch
             XCTAssertTrue(loaded.waitForExistence(timeout: 30))
         }
-        openSample("Angora Rabbit")
-        let dimensions = web.staticTexts["1440 × 1440 px"]
-        XCTAssertTrue(dimensions.waitForExistence(timeout: 10))
+        let angora = web.buttons.matching(NSPredicate(format: "label CONTAINS %@", "· Angora Rabbit ·")).firstMatch
+        XCTAssertTrue(angora.waitForExistence(timeout: 90))
+        openSample("Ice Plum")
         // Backgrounding flushes the current project through the iOS draft bridge.
         XCUIDevice.shared.press(.home)
         app.terminate()
         app.launch()
-        XCTAssertTrue(dimensions.waitForExistence(timeout: 30))
-        XCTAssertTrue(web.buttons.matching(NSPredicate(format: "label CONTAINS %@", "· Angora Rabbit ·")).firstMatch.exists)
-        openSample("Ice Plum")
+        let ice = web.buttons.matching(NSPredicate(format: "label CONTAINS %@", "· Ice Plum ·")).firstMatch
+        XCTAssertTrue(ice.waitForExistence(timeout: 90))
+        openSample("Angora Rabbit")
         XCUIDevice.shared.press(.home)
     }
 
@@ -38,8 +38,7 @@ final class StudioTest: XCTestCase {
         let app = XCUIApplication()
         app.launch()
         let web = app.webViews.firstMatch
-        let preview = web.descendants(matching: .any)
-            .matching(NSPredicate(format: "label == %@", "Pattern preview")).firstMatch
+        let preview = web.images["Pattern preview"]
         let inspect = web.buttons["Inspect pattern"]
         // WebKit wraps the summary's text button in a disclosure button.
         // Wait for the loaded project's panel before interacting with it.
@@ -84,8 +83,6 @@ final class StudioTest: XCTestCase {
         let web = app.webViews.firstMatch
         let project = web.buttons.matching(NSPredicate(format:"label CONTAINS[c] 'projects and help'")).firstMatch
         XCTAssertTrue(project.waitForExistence(timeout:30))
-        let ice = web.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS[c] 'Ice Plum'")).firstMatch
-        XCTAssertTrue(ice.waitForExistence(timeout:30))
         let agent = web.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS[c] 'Connect agent'")).firstMatch
         XCTAssertTrue(agent.waitForExistence(timeout:5))
         agent.tap()

@@ -34,8 +34,8 @@ for tool in javac java jar zip; do
     command -v "$tool" >/dev/null || fail "Missing $tool on PATH."
 done
 [[ -s assets/index.html ]] || fail 'Missing assets/index.html.'
-VERSION_CODE="${VERSION_CODE:-27}"
-VERSION_NAME="${VERSION_NAME:-1.8.7}"
+VERSION_CODE="${VERSION_CODE:-28}"
+VERSION_NAME="${VERSION_NAME:-1.8.8}"
 [[ "$VERSION_CODE" =~ ^[1-9][0-9]*$ ]] || fail 'VERSION_CODE must be a positive integer.'
 target="${TARGET_SDK:-$COMPILE_SDK}"
 [[ "$target" =~ ^[0-9]+$ && "$target" -ge 35 && "$target" -le "$COMPILE_SDK" ]] \

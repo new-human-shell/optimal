@@ -30,6 +30,9 @@ module.exports=async function exercise(page){
       }})),10);
     };
   });
+  // Exercise edits on the large Ice Plum artwork as well as the launcher default.
+  await click('#more');await click('#body [data-act="ice"]');
+  await page.locator('#panel h1:text-is("Ice Plum")').waitFor();
   await open();await example('Pine scarf');
   await page.waitForSelector('#ws-preview canvas');
   assert.equal(await page.locator('#ws-preview canvas').count(),2);
@@ -52,7 +55,7 @@ module.exports=async function exercise(page){
   assert.equal(saved.name,'A private title');assert.equal(saved.notes,'Private project note');
   assert.equal(saved.bindings[1].bits,'1001');assert.equal(saved.art.palette[1],'#254362');
   assert.deepEqual(saved.overrides,{19901:0});assert.equal(saved.maxFloat,8);
-  // The default project is 7.84 million pixels. Proposals must work at that
+  // The Ice Plum artwork is 7.84 million pixels. Proposals must work at that
   // size and leave the old source, palette and manual lifts intact for Undo.
   await open();await example('Ripple');
   assert.match(await page.textContent('#ws-preview'),/Manual lifts cleared/);

@@ -47,7 +47,9 @@ def wait_for(phrase, tap=False, retry=None, *, swipe_up=False):
             if phrase in label and label not in seen:
                 seen.add(label)
                 print("Visible while awaiting",phrase,repr(label[:95]),n.get('bounds',''), flush=True)
-            if phrase not in label or ((tap or swipe_up) and len(label.strip()) > 65):
+            # A guide button includes its subtitle in Android's accessible label.
+            is_button=n.get("class","").endswith("Button")
+            if phrase not in label or ((tap or swipe_up) and not is_button and len(label.strip()) > 65):
                 continue
             if not (tap or swipe_up):
                 return
@@ -70,10 +72,10 @@ def wait_for(phrase, tap=False, retry=None, *, swipe_up=False):
     sys.exit("Timed out in Optimal waiting for " + phrase)
 
 try:
-    wait_for("ice plum")
+    wait_for("angora rabbit")
     wait_for("pattern preview",swipe_up=True)
-    wait_for("hello world", True)
-    wait_for("factories",True,"hello world")
+    wait_for("make a wrap, step by step", True)
+    wait_for("factories",True,"make a wrap, step by step")
     wait_for("select shown",True)
     wait_for("copy for gmail",True)
     wait_for("copied 5 addresses")

@@ -68,7 +68,8 @@ module.exports=async({page,build,shot,tap,wait})=>{
   await tap(m('copy'));await page.waitForFunction(()=>document.querySelector('#mill-status').textContent.startsWith('Copied 2'));
   assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),list);
   await page.context().clearPermissions();await tap(m('return'));
-  await press('next');await press('ink');await press('joins');await press('tile');await shot('repeat');
+  await press('next');assert.equal(await page.inputValue('#gtitle'),'Angora Rabbit');await exit();
+  await open();await press('ice');await press('ink');await press('joins');await press('tile');await shot('repeat');
   await press('next');await press('pocket');await press('flip');await shot('pocket');
   await press('next');await tap('#example');await shot('draft');
   assert.match(await page.locator('#body').textContent(),/4,608,000/);
@@ -163,5 +164,5 @@ module.exports=async({page,build,shot,tap,wait})=>{
   });
   await wait('#prep');await ready('shared image');
   await wait(photo('color')+'[aria-pressed="true"]');await exit();
-  console.log('PASS  Hello World, arbitrary drawing to pocket ZIP and Chinese quote, camera, shared image, proofs and local chooser bridge');
+  console.log('PASS  Wrap guide, arbitrary drawing to pocket ZIP and Chinese quote, camera, shared image, proofs and local chooser bridge');
 };
