@@ -32,6 +32,8 @@ targets:
       path: Generated/Info.plist
       properties:
         CFBundleDisplayName: Optimal
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
         NSCameraUsageDescription: Photograph a drawing to turn it into an editable weave.
         NSPhotoLibraryUsageDescription: Choose a design to trace into a repeat.
