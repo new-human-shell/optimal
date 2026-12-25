@@ -1,7 +1,7 @@
 {
   "app": "com.thedynamiclinker.optimal",
-  "code": 25,
-  "sha256": "9e3e3f2e645151daf909e94ad63897a22e484accc180b19e805aefde1e1f853c",
+  "code": 27,
+  "sha256": "5880a5b6ffe1d1e4a0f3fd6c90b0b17e1a88e338c273cd6b9bb1cbbe39dabf47",
   "signer": "c996ea1145eca5e907f031ac751b6d77ef44c9d04476cfcfe2ff9e94009743d1",
-  "publisher": "241bfc4e399e5f3bbc210098c27a211be87b60b0"
+  "publisher": "8c6cb97eb6eb82ade19d30b9cc10a64ad4c4ed7d"
 }
