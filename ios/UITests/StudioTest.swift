@@ -1,6 +1,48 @@
 import XCTest
 
 final class StudioTest: XCTestCase {
+    func testDesignScrollsFromPatternAndControlsBeforeOpeningInspector() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+        let web = app.webViews.firstMatch
+        let preview = web.descendants(matching: .any)
+            .matching(NSPredicate(format: "label == %@", "Pattern preview")).firstMatch
+        let inspect = web.buttons["Inspect pattern"]
+        let options = web.descendants(matching: .any)
+            .matching(NSPredicate(format: "label ==[c] %@", "Samples and settings")).firstMatch
+        XCTAssertTrue(inspect.waitForExistence(timeout: 30))
+        if !options.isHittable { web.swipeUp() }
+        XCTAssertTrue(options.isHittable)
+        options.tap()
+        web.swipeDown()
+
+        XCTAssertTrue(preview.isHittable)
+        XCTAssertTrue(inspect.isHittable)
+        preview.tap()
+        XCTAssertTrue(inspect.isHittable, "Tapping the preview should keep Design open.")
+        let initialY = inspect.frame.midY
+        let distance = min(88, preview.frame.height * 0.35)
+        let patternStart = preview.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.65))
+        patternStart.press(forDuration: 0.1, thenDragTo: patternStart.withOffset(CGVector(dx: 0, dy: -distance)),
+                           withVelocity: .slow, thenHoldForDuration: 0.2)
+        let scrolledY = inspect.frame.midY
+        XCTAssertTrue(inspect.isHittable)
+        XCTAssertLessThan(scrolledY, initialY - 15, "A drag over the pattern should scroll Design.")
+
+        let openImage = web.buttons["Open image"]
+        XCTAssertTrue(openImage.isHittable)
+        let controlStart = openImage.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        controlStart.press(forDuration: 0.1, thenDragTo: controlStart.withOffset(CGVector(dx: 0, dy: distance)),
+                           withVelocity: .slow, thenHoldForDuration: 0.2)
+        XCTAssertGreaterThan(inspect.frame.midY, scrolledY + 15, "A drag over a control should scroll Design back.")
+
+        inspect.tap()
+        let flipLifts = web.buttons["Flip lifts"]
+        XCTAssertTrue(flipLifts.waitForExistence(timeout: 5))
+        XCTAssertTrue(flipLifts.isHittable)
+    }
+
     func testSampleEditorAndAgentWorkshop() {
         let app = XCUIApplication()
         app.launch()

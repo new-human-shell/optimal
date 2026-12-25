@@ -1416,7 +1416,10 @@ function restyle(){
   }else{
     show('#counter','showCounter');show('#panel .hello','showTutorial');
     put('#stage','background-color',opt.canvas);
-    if(opt.canvasPercent!==undefined&&window.innerWidth<740)put('#work','flex-basis',opt.canvasPercent+'vh');
+    if(opt.canvasPercent!==undefined&&window.innerWidth<740){
+      put('main:not(.browse) #work','flex-basis',opt.canvasPercent+'vh');
+      put('#work','--preview-height','max(100px, calc('+opt.canvasPercent+'vh - 96px))');
+    }
   }
   document.querySelectorAll('nav button').forEach((b,i)=>{
     const t=family?names(b.dataset.tab||'tab'):b.dataset.act;

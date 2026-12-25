@@ -68,6 +68,7 @@ async function run() {
     await wait('#panel h1');
     assert.equal(await page.locator('#doc').textContent(), 'Ice Plum');
     assert.match(await page.locator('#counter').textContent(), /2800 × 2800/);
+    await require('./gestures.cjs')(page);
     await tab('Design');
     await shot('design');
     await tab('Draw'); await wait('#panel .swatches');
@@ -95,6 +96,7 @@ async function run() {
     await wait('#redo:disabled');
     await tab('Inspect'); await wait(edits);
     await tab('Design');
+    await tap('#design-options > summary');
     await tap(action('study')); await wait('#sample');
     assert.equal(await page.locator('#conv').inputValue(), 'ink');
     assert.equal(await page.locator('#layoutType').inputValue(), 'stagger');

@@ -25,7 +25,7 @@ module.exports=async function exercise(page){
       if(op!=='extend')return standard(op,data);
       window.lastRequest=JSON.parse(data);
       setTimeout(()=>dispatchEvent(new CustomEvent('plan-result',{detail:{
-        type:'extend',selected:0,accounts:[{signedIn:true,connected:true}],
+        type:'extend',selected:0,accounts:[{email:'test@example.invalid',signedIn:true,connected:true}],
         textModels:[{slug:'test-model',display:'Test model'}],result:JSON.stringify(window.mockProposal)
       }})),10);
     };

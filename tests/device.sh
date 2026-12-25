@@ -19,7 +19,7 @@ path = f"/data/local/tmp/optimal-{os.getpid()}.xml"
 def adb(*args):
     return subprocess.check_output(["adb", *args], stderr=subprocess.DEVNULL, timeout=15)
 
-def wait_for(phrase, tap=False, retry=None):
+def wait_for(phrase, tap=False, retry=None, *, swipe_up=False):
     tried = False
     seen=set()
     deadline = time.monotonic() + 35
@@ -47,15 +47,21 @@ def wait_for(phrase, tap=False, retry=None):
             if phrase in label and label not in seen:
                 seen.add(label)
                 print("Visible while awaiting",phrase,repr(label[:95]),n.get('bounds',''), flush=True)
-            if phrase not in label or (tap and len(label.strip()) > 65):
+            if phrase not in label or ((tap or swipe_up) and len(label.strip()) > 65):
                 continue
-            if not tap:
+            if not (tap or swipe_up):
                 return
             bounds = n.get("bounds","")
             if not bounds:
                 continue
             x, y, r, b = map(int, re.findall(r"-?\d+", bounds))
             if r>x and b>y:
+                if swipe_up:
+                    if not any(n.get(k,"").strip().lower() == phrase for k in ("text","content-desc")):
+                        continue
+                    cx = str((x+r)//2)
+                    adb("shell","input","swipe",cx,str(y+(b-y)*3//4),cx,str(y+(b-y)//4),"350")
+                    return
                 print("Tap",phrase,bounds,flush=True)
                 adb("shell","input","tap",str((x+r)//2),str((y+b)//2))
                 return
@@ -65,6 +71,7 @@ def wait_for(phrase, tap=False, retry=None):
 
 try:
     wait_for("ice plum")
+    wait_for("pattern preview",swipe_up=True)
     wait_for("hello world", True)
     wait_for("factories",True,"hello world")
     wait_for("select shown",True)
