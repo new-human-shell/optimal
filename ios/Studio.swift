@@ -187,7 +187,7 @@ final class Studio: UIViewController, WKNavigationDelegate, WKUIDelegate, UIDocu
         }
         // An installed page gets a distinct origin and a new configuration with no app bridges.
         let host = SHA256.hash(data: Data(id.utf8)).map { String(format:"%02x",$0) }.joined()
-        let c = WKWebViewConfiguration(); c.setURLSchemeHandler(StudioAssets(page:html),forURLScheme:"feature")
+        let c = WKWebViewConfiguration(); c.setURLSchemeHandler(StudioAssets(page:html, host:host),forURLScheme:"feature")
         let v = UIViewController(), feature = WKWebView(frame:.zero,configuration:c)
         v.view = feature; v.title = d["title"] as? String ?? "Feature"
         v.navigationItem.rightBarButtonItem = UIBarButtonItem(systemItem:.done,primaryAction:UIAction { [weak self] _ in self?.dismiss(animated:true) })
