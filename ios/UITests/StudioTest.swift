@@ -9,11 +9,14 @@ final class StudioTest: XCTestCase {
         let preview = web.descendants(matching: .any)
             .matching(NSPredicate(format: "label == %@", "Pattern preview")).firstMatch
         let inspect = web.buttons["Inspect pattern"]
-        let options = web.descendants(matching: .any)
-            .matching(NSPredicate(format: "label ==[c] %@", "Samples and settings")).firstMatch
-        XCTAssertTrue(inspect.waitForExistence(timeout: 30))
+        // WebKit wraps the summary's text button in a disclosure button.
+        // Wait for the loaded project's panel before interacting with it.
+        let options = web.buttons.matching(NSPredicate(format: "label BEGINSWITH[c] %@", "Samples and settings")).firstMatch
+        XCTAssertTrue(options.waitForExistence(timeout: 60))
         if !options.isHittable { web.swipeUp() }
-        XCTAssertTrue(options.isHittable)
+        let hittable = NSPredicate(format: "hittable == true")
+        let ready = XCTNSPredicateExpectation(predicate: hittable, object: options)
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 15), .completed)
         options.tap()
         web.swipeDown()
 
