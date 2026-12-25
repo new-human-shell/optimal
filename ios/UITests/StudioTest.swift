@@ -9,7 +9,7 @@ final class StudioTest: XCTestCase {
         XCTAssertTrue(project.waitForExistence(timeout:30))
         let ice = web.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS[c] 'Ice Plum'")).firstMatch
         XCTAssertTrue(ice.waitForExistence(timeout:30))
-        let agent = web.buttons.matching(NSPredicate(format:"label CONTAINS[c] 'Connect agent'")).firstMatch
+        let agent = web.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS[c] 'Connect agent'")).firstMatch
         XCTAssertTrue(agent.waitForExistence(timeout:5))
         agent.tap()
         let account = web.descendants(matching:.any).matching(NSPredicate(format:"label ==[c] 'Connect ChatGPT'")).firstMatch
