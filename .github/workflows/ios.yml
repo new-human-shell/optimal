@@ -5,12 +5,12 @@ on:
     branches: [main]
     paths: ['ios/**', 'assets/**', 'src/org/yhwh/surface/SurfaceScript.java', 'src/com/thedynamiclinker/optimal/MainActivity.java', '.github/workflows/ios.yml']
 permissions:
-  contents: write
-concurrency:
-  group: ios-release
-  cancel-in-progress: false
+  contents: read
 jobs:
   build:
+    concurrency:
+      group: ios-release
+      cancel-in-progress: true
     runs-on: macos-26
     timeout-minutes: 45
     steps:
@@ -40,9 +40,28 @@ jobs:
           test -s "$RUNNER_TEMP/export/Payload/Optimal.app/assets/ice.tif"
           cd "$RUNNER_TEMP/export"
           ditto -c -k --keepParent Payload optimal-unsigned.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: optimal-unsigned
+          path: ${{ runner.temp }}/export/optimal-unsigned.ipa
+          compression-level: 0
+          if-no-files-found: error
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: publish-ios-build
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: optimal-unsigned
       - name: Publish for family signing
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view ios-build >/dev/null 2>&1 || gh release create ios-build --target "$GITHUB_SHA" --title 'Optimal for iOS' --notes 'Unsigned iPhone archive for family ad hoc signing.'
-          gh release upload ios-build "$RUNNER_TEMP/export/optimal-unsigned.ipa" --clobber
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF_NAME" --jq .sha)" = "$GITHUB_SHA" || exit 0
+          gh release view ios-build --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create ios-build --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'Optimal for iOS' --notes 'Unsigned iPhone archive for family ad hoc signing.'
+          gh release upload ios-build --repo "$GITHUB_REPOSITORY" "optimal-unsigned.ipa" --clobber
