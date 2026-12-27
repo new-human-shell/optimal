@@ -1,8 +1,10 @@
-# Optimal 1.8.8
+# Optimal 2.0.0
 
 Optimal turns a drawing into a request for a woven sample. The default project is a 70 × 460 cm cotton wrap. The editor and six-step guide run on the phone. All size, yarn and draft choices remain provisional until a mill reviews them.
 
 On first launch, Optimal opens **Angora Rabbit**, a tossed repeat of rabbits, carrots and timothy hay. Two 35 cm repeats span the 70 cm width of the 460 cm wrap. When you have a saved draft, Optimal reopens it. The same artwork is included as [a reusable PNG](assets/optimal-angora-repeat.png).
+
+Open **Design → Samples and settings → Midnight Poms** for 36 little Pomeranians per 35 cm repeat. Tap **Woven cloth** to preview deep spruce and warm cream. To prepare a sample request, select **Make a wrap, step by step → Use current design**. Review the ZIP and recipient before sending.
 
 ## Try the new tools
 
