@@ -96,6 +96,13 @@ async function run() {
       '#183442':816664,'#729A92':143752,'#B6C8D1':394223,'#E9A38D':61202,'#F6EFE2':657759
     });
     await tab('Design');await tap('#design-options > summary');
+    await tap('#panel '+action('poms'));await wait('#panel h1:text-is("Midnight Poms")');
+    await tab('Export');
+    const poms=Project.decode((await download('optimal','.optimal')).buffer);
+    assert.deepEqual([poms.name,poms.art.w,poms.art.h,poms.mmW,poms.mmH],['Midnight Poms',1600,1600,350,350]);
+    assert.deepEqual([poms.warp,poms.weft],['#05383C','#F8E1B7']);
+    assert.ok(Project.compile(poms).worst.len<=poms.maxFloat);
+    await tab('Design');await tap('#design-options > summary');
     await tap('#panel '+action('ice'));await wait('#panel h1:text-is("Ice Plum")');
     assert.equal(await page.locator('#doc').textContent(),'Ice Plum');
     await shot('design');
