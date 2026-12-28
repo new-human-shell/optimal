@@ -1,26 +1,34 @@
 name: Build Optimal for iOS
 on:
   workflow_dispatch:
+    inputs:
+      simulator:
+        description: Simulator tests only (clear to publish the unsigned device archive)
+        type: boolean
+        default: true
   push:
     branches: [main]
-    paths: ['ios/**', 'assets/**', 'src/org/yhwh/surface/SurfaceScript.java', 'src/com/thedynamiclinker/optimal/MainActivity.java', '.github/workflows/ios.yml']
+    paths: ['ios/**', 'assets/**', 'src/org/yhwh/surface/SurfaceScript.java', 'src/com/thedynamiclinker/optimal/MainActivity.java']
 permissions:
   contents: read
 jobs:
   build:
     concurrency:
-      group: ios-release
+      group: ios-${{ inputs.simulator && 'simulator' || 'release' }}
       cancel-in-progress: true
     runs-on: macos-26
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Generate Xcode project from shared Android assets
         run: |
           which xcodegen || brew install xcodegen
           python3 ios/prepare.py
           xcodegen generate --spec ios/project.yml
       - name: Run simulator integration test
+        if: inputs.simulator
         run: |
           set -euo pipefail
           device=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))][0].udid')
@@ -28,11 +36,12 @@ jobs:
           xcrun simctl bootstatus "$device" -b
           xcodebuild -project ios/Optimal.xcodeproj -scheme Optimal -destination "platform=iOS Simulator,id=$device" -parallel-testing-enabled NO -resultBundlePath "$RUNNER_TEMP/Optimal.xcresult" test
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && inputs.simulator
         with:
           name: Optimal-simulator-test
           path: ${{ runner.temp }}/Optimal.xcresult
       - name: Package unsigned iPhone app
+        if: ${{ !inputs.simulator }}
         run: |
           set -euo pipefail
           xcodebuild -project ios/Optimal.xcodeproj -scheme Optimal -configuration Release -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/device" CODE_SIGNING_ALLOWED=NO build
@@ -42,12 +51,14 @@ jobs:
           cd "$RUNNER_TEMP/export"
           ditto -c -k --keepParent Payload optimal-unsigned.ipa
       - uses: actions/upload-artifact@v4
+        if: ${{ !inputs.simulator }}
         with:
           name: optimal-unsigned
           path: ${{ runner.temp }}/export/optimal-unsigned.ipa
           compression-level: 0
           if-no-files-found: error
   publish:
+    if: ${{ !inputs.simulator && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') }}
     needs: build
     runs-on: ubuntu-latest
     permissions:
