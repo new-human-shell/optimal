@@ -6,8 +6,8 @@ settings:
   base:
     SWIFT_VERSION: '5.0'
     TARGETED_DEVICE_FAMILY: '1,2'
-    MARKETING_VERSION: 1.0.4
-    CURRENT_PROJECT_VERSION: '5'
+    MARKETING_VERSION: 1.0.5
+    CURRENT_PROJECT_VERSION: '6'
 targets:
   Optimal:
     type: application
@@ -35,6 +35,12 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+          UISceneConfigurations:
+            UIWindowSceneSessionRoleApplication:
+              - UISceneConfigurationName: Studio
+                UISceneDelegateClassName: $(PRODUCT_MODULE_NAME).StudioScene
         NSCameraUsageDescription: Photograph a drawing to turn it into an editable weave.
         NSPhotoLibraryUsageDescription: Choose a design to trace into a repeat.
         NSLocationWhenInUseUsageDescription: Supply approximate location to the tool you opened.
