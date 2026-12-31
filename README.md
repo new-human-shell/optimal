@@ -112,7 +112,7 @@ Imports are flattened to editable regions. Keep the original art separately. The
 
 ## Original source history
 
-The [original-history branch](https://github.com/new-human-shell/optimal/tree/original-history) preserves the exact Git commits through version 1.5.1. The main branch contains the same source trees under new commit IDs.
+The [original-history branch](https://github.com/new-human-shell/optimal/tree/original-history) preserves the exact Git commits through version 1.5.1. The `master` branch contains the same source trees under new commit IDs.
 
 ## Build and test
 
@@ -124,7 +124,7 @@ bash tests/export-buffer.sh
 bash build.sh
 ```
 
-A local build uses a local signing identity and cannot replace a build signed by the distribution service. A regular Android push checks JavaScript syntax, builds the APK and uploads the sealed `optimal-release` package. Receipt-only changes skip that build. In **Actions → Optimal Android → Run workflow**, select the source branch to run the browser, engine, export and Android emulator suites alongside the build. Add `[regression]` or `[emulator]` to a push to request either suite individually.
+A local build uses a local signing identity and cannot replace a build signed by the distribution service. A push of Android changes to `master` checks JavaScript syntax, builds the APK and uploads the sealed `optimal-release` package. Receipt-only changes skip that build. In **Actions → Optimal Android → Run workflow**, select the source branch to run the browser, engine, export and Android emulator suites alongside the build. Add `[regression]` or `[emulator]` to a push to request either suite individually.
 
 The emulator runs synthetic offline protocol tests, checks the recipient clipboard, traces a pencil sketch, creates a pocket ZIP and stops at the Android chooser. For browser tests, set CHROME_PATH to Chrome and make playwright-core available to Node. Run node tests/connection.cjs, node tests/workshop.cjs, node tests/programs.cjs and node tests/ui.cjs. Browser checks include the clipboard contents, email and ZIP fields for custom art, and simulated AI settings. The isolated auth-device.sh test builds a disposable emulator-only package with synthetic responses. It exercises a 19-second background interval, real loopback callback, signature checks, model selection, a simulated connection check, simulated image suggestions and a full process restart. The published APK contains no fixture or test account. Actual account access and physical cameras require a separate device check. The publisher signs the release independently.
 
@@ -150,4 +150,4 @@ xcodegen generate --spec ios/project.yml
 open ios/Optimal.xcodeproj
 ```
 
-iOS source pushes to `main` package the unsigned device archive under the `ios-build` release for family ad hoc signing. For the editor and workshop integration tests, use **Actions → Build Optimal for iOS → Run workflow** with **Simulator** selected. That run uploads the test results and leaves the release alone. Clear **Simulator** to package and publish a device build manually.
+iOS source pushes to `master` package the unsigned device archive under the `ios-build` release for family ad hoc signing. For the editor and workshop integration tests, use **Actions → Build Optimal for iOS → Run workflow** with **Simulator** selected. That run uploads the test results and leaves the release alone. Select `master` and clear **Simulator** to package and publish a device build manually.

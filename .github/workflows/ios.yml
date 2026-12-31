@@ -7,7 +7,7 @@ on:
         type: boolean
         default: true
   push:
-    branches: [main]
+    branches: [master]
     paths: ['ios/**', 'assets/**', 'src/org/yhwh/surface/SurfaceScript.java', 'src/com/thedynamiclinker/optimal/MainActivity.java']
 permissions:
   contents: read
@@ -58,7 +58,7 @@ jobs:
           compression-level: 0
           if-no-files-found: error
   publish:
-    if: ${{ !inputs.simulator && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') }}
+    if: ${{ !inputs.simulator && github.ref == 'refs/heads/master' }}
     needs: build
     runs-on: ubuntu-latest
     permissions:

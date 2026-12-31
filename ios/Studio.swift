@@ -6,18 +6,29 @@ import QuickLook
 import CryptoKit
 import CoreLocation
 
-@main final class App: UIResponder, UIApplicationDelegate {
+@main final class App: UIResponder, UIApplicationDelegate {}
+
+final class StudioScene: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
-    func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        let w = UIWindow(frame: UIScreen.main.bounds)
-        let studio = Studio()
-        w.rootViewController = studio; window = w; w.makeKeyAndVisible()
-        if let url = options?[.url] as? URL { studio.receive(url) }
-        return true
+
+    func scene(_ scene: UIScene, willConnectTo session: UISceneSession,
+               options connectionOptions: UIScene.ConnectionOptions) {
+        guard let scene = scene as? UIWindowScene else { return }
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = Studio()
+        self.window = window
+        window.makeKeyAndVisible()
+        openDocument(connectionOptions.urlContexts)
     }
-    func application(_ app: UIApplication, open url: URL, options: [UIApplication.OpenURLOptionsKey: Any] = [:]) -> Bool {
-        guard url.isFileURL, let studio = window?.rootViewController as? Studio else { return false }
-        studio.receive(url); return true
+
+    func scene(_ scene: UIScene, openURLContexts contexts: Set<UIOpenURLContext>) {
+        openDocument(contexts)
+    }
+
+    private func openDocument(_ contexts: Set<UIOpenURLContext>) {
+        guard let url = contexts.first(where: { $0.url.isFileURL })?.url,
+              let studio = window?.rootViewController as? Studio else { return }
+        studio.receive(url)
     }
 }
 

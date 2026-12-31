@@ -1,7 +1,7 @@
 name: Optimal Android
 on:
   push:
-    branches: [main, master]
+    branches: [master]
     paths-ignore: ['release/published.json', 'ios/**', '*.md']
   workflow_dispatch:
 permissions:
